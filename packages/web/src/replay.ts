@@ -1,6 +1,6 @@
 /** Versioned, bounded replay data. No DOM, storage, or engine execution. */
-import { DEFAULT_RULESET, validateVariantReplay, type VariantReplay, type GameLength, type Seat } from "@openmahjong/engine";
-import { AI_POLICY_VERSION } from "@openmahjong/ai";
+import { DEFAULT_RULESET, DEFAULT_HOUSE_RULES, normalizeHouseRules, type HouseRulesConfig, validateVariantReplay, type VariantReplay, type GameLength, type Seat } from "@openmahjong/engine";
+import { AI_POLICY_VERSION, BOT_DIFFICULTIES, type BotDifficulty } from "@openmahjong/ai";
 import type { Decision } from "./runner.js";
 
 export const REPLAY_ENGINE_VERSION = 2;
@@ -20,6 +20,8 @@ export interface CurrentSavedGame extends ReplayBase {
   readonly engineVersion: typeof REPLAY_ENGINE_VERSION;
   readonly ruleset: { readonly id: string; readonly version: number };
   readonly aiVersion: typeof AI_POLICY_VERSION;
+  readonly botDifficulty?: BotDifficulty;
+  readonly houseRules?: HouseRulesConfig;
   /** Explicit per-hand walls (tile ids, 136 per hand) for games whose
    *  walls were committed rather than seed-derived — online matches
    *  (issue #106). When present, reconstruction deals these walls in
@@ -195,7 +197,15 @@ export function validateSavedGame(value: unknown): SavedGame {
       moments = parsed;
     }
     const walls = value["walls"] === undefined ? undefined : validateWalls(value["walls"]);
-    return { v: 2, engineVersion: REPLAY_ENGINE_VERSION, ruleset: { id: DEFAULT_RULESET.id, version: DEFAULT_RULESET.version }, aiVersion: AI_POLICY_VERSION, ...base, ...(moments && moments.length > 0 ? { moments } : {}), ...(walls ? { walls } : {}) };
+    const difficulty = value["botDifficulty"];
+    requireValid(difficulty === undefined || BOT_DIFFICULTIES.some((tier) => tier === difficulty), "Invalid replay bot difficulty");
+    const rawRules = value["houseRules"];
+    requireValid(rawRules === undefined || record(rawRules), "Invalid replay house rules");
+    const rules = normalizeHouseRules(rawRules as Partial<HouseRulesConfig> | undefined);
+    if (rawRules) for (const key of Object.keys(rawRules) as (keyof HouseRulesConfig)[]) {
+      requireValid(Object.hasOwn(DEFAULT_HOUSE_RULES, key) && rawRules[key] === rules[key], "Invalid replay house rule");
+    }
+    return { v: 2, engineVersion: REPLAY_ENGINE_VERSION, ruleset: { id: DEFAULT_RULESET.id, version: DEFAULT_RULESET.version }, aiVersion: AI_POLICY_VERSION, ...base, ...(moments && moments.length > 0 ? { moments } : {}), ...(walls ? { walls } : {}), ...(difficulty === undefined ? {} : { botDifficulty: difficulty as BotDifficulty }), ...(rawRules ? { houseRules: rules } : {}) };
   })();
   requireValid(new TextEncoder().encode(JSON.stringify(canonical)).length <= MAX_REPLAY_BYTES, "Replay exceeds size limit");
   return canonical;

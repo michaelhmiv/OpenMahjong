@@ -59,7 +59,7 @@ export function mountBotAndAssistSettings(
   let state: BotAndAssistValues = {
     botDifficulty: options.initial?.botDifficulty ?? DEFAULT_BOT_DIFFICULTY,
     sortDiscardPile: options.initial?.sortDiscardPile ?? false,
-    readyHandAlerts: options.initial?.readyHandAlerts ?? false,
+    readyHandAlerts: options.initial?.readyHandAlerts ?? true,
   };
 
   const fieldset = el("fieldset", "om-bot-settings");

@@ -57,8 +57,15 @@ export type Action = TurnAction | CallAction;
 export type Answer = { action: Action; by: "human" | "bot" | "clock" };
 export type Answers = Record<number, Answer>;
 export type Step = { id: string; answers: Answers };
+export type RoomOptions = {
+  version: 1;
+  botDifficulty: BotDifficulty;
+  houseRules: HouseRulesConfig;
+};
+
 export type Journal = {
   version: 1;
+  rules?: { seed: string; options: RoomOptions };
   handResult?: {
     kind: string;
     seat?: number;
@@ -168,10 +175,11 @@ export class TableEngine {
     if (journal.version !== 1)
       throw new Error("Unsupported online match version");
     this.journal = journal;
-    this.policy =
-      format.variant === "riichi"
-        ? createAiPolicy(format.botDifficulty ? { difficulty: format.botDifficulty } : {})
-        : createVariantPolicy(format.botDifficulty ? { difficulty: format.botDifficulty } : {});
+    const difficulty = journal.rules?.options.botDifficulty ?? format.botDifficulty;
+    const houseRules = journal.rules?.options.houseRules ?? format.houseRules;
+    this.policy = format.variant === "riichi"
+      ? createAiPolicy(difficulty ? { difficulty } : {})
+      : createVariantPolicy(difficulty ? { difficulty } : {});
     const adapter =
       format.variant === "riichi" ? null : variantAdapter(format.variant);
     const versions = {
@@ -206,9 +214,9 @@ export class TableEngine {
     this.game =
       format.variant === "riichi"
         ? new Game({
-            seed: "online",
+            seed: journal.rules?.seed ?? "online",
             length: format.length as "east" | "south",
-            ...(format.houseRules ? { houseRules: format.houseRules } : {}),
+            ...(houseRules ? { houseRules } : {}),
             wallFactory(hand) {
               const shuffled = wall(hand);
               return {

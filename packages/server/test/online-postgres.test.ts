@@ -74,6 +74,22 @@ describe.skipIf(!url)("online ownership and recovery in PostgreSQL", () => {
     await act(players[0]!, id, "start");
     return { players, id };
   }
+  it("persists custom options and pins them in a fresh engine's journal", async () => {
+    const owner = await player(true);
+    const custom = { ...f, botDifficulty: "expert" as const, houseRules: { maxChows: 0, randomizeSeatWinds: true } };
+    const { id } = await t.transaction((d) => t.create(d, owner, custom, "custom"));
+    const opened = await view(owner, id);
+    expect((await t.preview(opened.invite!)).tableOptions).toEqual(opened.tableOptions);
+    expect(opened.tableOptions).toMatchObject({ version: 1, botDifficulty: custom.botDifficulty, houseRules: custom.houseRules });
+    for (let seat = 0; seat < 3; seat++) await act(owner, id, "bot");
+    await act(owner, id, "start");
+    const archived = (await db.query("SELECT journal FROM online_rooms WHERE id=$1", [id])).rows[0].journal;
+    expect(archived.rules).toEqual({ seed: "online-" + id, options: opened.tableOptions });
+    expect(await view(owner, id, new OnlineTables(db))).toMatchObject({ tableOptions: opened.tableOptions });
+    const queued = await t.transaction((d) => t.create(d, owner, custom, "ranked"));
+    expect((await view(owner, queued.id)).tableOptions).toBeNull();
+  });
+
   it("keeps an unlimited seat through guest expiry, code rotation and account conversion over HTTP", async () => {
     const store = new PgStore(db),
       origin = "http://localhost:4187";

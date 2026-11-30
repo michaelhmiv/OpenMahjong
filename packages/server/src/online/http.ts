@@ -256,7 +256,7 @@ export class OnlineHttp {
       json(
         res,
         await this.tables.transaction((db) =>
-          this.tables.create(db, p, formatOf(b), "custom"),
+          this.tables.create(db, p, formatOf(b, true), "custom"),
         ),
       );
       return;

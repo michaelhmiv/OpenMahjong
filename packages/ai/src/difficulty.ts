@@ -104,3 +104,15 @@ export function deterministicViewHash(view: PlayerView, salt: number): number {
   }
   return h >>> 0;
 }
+
+/** Seeded rank-based softmax over the already ordered viable candidates. */
+export function weightedBeginnerChoice<T>(view: PlayerView, candidates: readonly T[], salt: number): T {
+  const weights = candidates.map((_, rank) => Math.exp(-rank * 0.7));
+  let roll = (deterministicViewHash(view, salt) / 0x1_0000_0000)
+    * weights.reduce((sum, weight) => sum + weight, 0);
+  for (let rank = 0; rank < weights.length; rank++) {
+    roll -= weights[rank]!;
+    if (roll < 0) return candidates[rank]!;
+  }
+  return candidates.at(-1)!;
+}

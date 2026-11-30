@@ -47,7 +47,7 @@ export function normalizeHouseRules(
       : null;
   const tableScoreLimit =
     typeof input.tableScoreLimit === "number" &&
-    Number.isInteger(input.tableScoreLimit) &&
+    Number.isSafeInteger(input.tableScoreLimit) &&
     input.tableScoreLimit >= 1000
       ? input.tableScoreLimit
       : null;

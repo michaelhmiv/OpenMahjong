@@ -26,7 +26,7 @@ import { shantenFast, ukeireFast, waitsFast } from "./analysis.js";
 import { dangerOf, discardTypeSets, riichiThreats, visibleCounts } from "./danger.js";
 import {
   BOT_DIFFICULTY_PROFILES,
-  deterministicViewHash,
+  weightedBeginnerChoice,
   normalizeBotDifficulty,
   type BotDifficulty,
 } from "./difficulty.js";
@@ -274,7 +274,7 @@ export function rankDiscardCandidates(
         .filter((c) => c.shantenAfter <= ranked[0]!.shantenAfter + 1)
         .slice(0, 3);
       if (nearBest.length >= 2) {
-        const pick = nearBest[deterministicViewHash(view, 17) % nearBest.length]!;
+        const pick = weightedBeginnerChoice(view, nearBest, 17);
         return [pick, ...ranked.filter((c) => c !== pick)];
       }
     }

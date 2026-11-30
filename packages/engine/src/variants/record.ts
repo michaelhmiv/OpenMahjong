@@ -7,6 +7,7 @@ export interface VariantReplay {
   readonly v: 3;
   readonly engineVersion: 3;
   readonly aiVersion: 1;
+  readonly botDifficulty?: "beginner" | "medium" | "strong" | "expert";
   readonly variant: VariantId;
   readonly ruleset: { readonly id: string; readonly version: 1 };
   readonly seed: string;
@@ -60,6 +61,10 @@ export function validateVariantReplay(input: unknown): VariantReplay {
       input["id"].length > 128)
   )
     throw new Error("Invalid replay id");
+  const difficulty = input["botDifficulty"];
+  if (difficulty !== undefined && difficulty !== "beginner" && difficulty !== "medium"
+      && difficulty !== "strong" && difficulty !== "expert")
+    throw new Error("Invalid variant replay bot difficulty");
   const decisions = raw.map(validateVariantDecision);
   const out: VariantReplay = {
     v: 3,
@@ -72,6 +77,7 @@ export function validateVariantReplay(input: unknown): VariantReplay {
     humanSeat: input["humanSeat"],
     ...(input["id"] ? { id: input["id"] as string } : {}),
     decisions,
+    ...(difficulty ? { botDifficulty: difficulty } : {}),
   };
   if (utf8ByteLength(JSON.stringify(out)) > 2 * 1024 * 1024 - 4096)
     throw new Error("Variant replay exceeds size limit");

@@ -12,6 +12,7 @@ import {
 import { shantenStandardFast, shantenTaiwaneseFast } from "./analysis.js";
 import {
   deterministicViewHash,
+  weightedBeginnerChoice,
   normalizeBotDifficulty,
   type BotPolicyOptions,
 } from "./difficulty.js";
@@ -200,7 +201,7 @@ export function createVariantPolicy(options: BotPolicyOptions = {}): Policy {
         const pool = advice.options
           .filter((o) => o.distance <= advice.recommendation.distance + 1)
           .slice(0, 3);
-        const pick = pool[deterministicViewHash(view, 31) % pool.length]!;
+        const pick = weightedBeginnerChoice(view, pool, 31);
         return { type: "discard", tileId: pick.tileId };
       }
       if (

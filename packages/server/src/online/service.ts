@@ -4,8 +4,13 @@ import { rate, rating } from "openskill";
 import {
   FIRST_INDICATOR_INDEX,
   LIVE_WALL_SIZE,
+  DEFAULT_HOUSE_RULES,
+  hasHouseRuleOverrides,
+  normalizeHouseRules,
+  type HouseRulesConfig,
   type GameResult,
 } from "@openmahjong/engine";
+import { BOT_DIFFICULTIES, normalizeBotDifficulty } from "@openmahjong/ai";
 import { ValidationError } from "../validate.js";
 import { newToken } from "../auth.js";
 import {
@@ -15,6 +20,7 @@ import {
   PACE_CLOCK,
   type Format,
   type Journal,
+  type RoomOptions,
 } from "./match.js";
 
 export type Player = { id: string; name: string; user_id: string | null };
@@ -34,6 +40,7 @@ type Seat = {
 type Room = Format & {
   id: string;
   host: string | null;
+  table_options: RoomOptions | null;
   origin: "custom" | "ranked" | "friendly";
   state: string;
   invite: string | null;
@@ -61,7 +68,7 @@ export function uuid(value: unknown): string {
     return fail("Invalid identifier");
   return value;
 }
-export function formatOf(b: Record<string, unknown>): Format {
+export function formatOf(b: Record<string, unknown>, custom = false): Format {
   if (
     typeof b.variant !== "string" ||
     !["riichi", "hong-kong", "mcr", "taiwanese"].includes(b.variant) ||
@@ -72,7 +79,27 @@ export function formatOf(b: Record<string, unknown>): Format {
     !["live", "relaxed", "correspondence"].includes(b.pace)
   )
     return fail("Invalid table settings");
-  return { variant: b.variant, length: b.length, pace: b.pace } as Format;
+  const format = { variant: b.variant, length: b.length, pace: b.pace } as Format;
+  if (!custom) return format;
+  if (b.botDifficulty !== undefined) {
+    if (!BOT_DIFFICULTIES.some((difficulty) => difficulty === b.botDifficulty))
+      return fail("Invalid bot difficulty");
+    format.botDifficulty = normalizeBotDifficulty(b.botDifficulty);
+  }
+  if (b.houseRules !== undefined) {
+    if (!b.houseRules || typeof b.houseRules !== "object" || Array.isArray(b.houseRules))
+      return fail("Invalid house rules");
+    const input = b.houseRules as Partial<HouseRulesConfig>;
+    const rules = normalizeHouseRules(input);
+    for (const key of Object.keys(input) as (keyof HouseRulesConfig)[]) {
+      if (!Object.hasOwn(DEFAULT_HOUSE_RULES, key) || input[key] !== rules[key])
+        return fail("Invalid house rule");
+    }
+    if (format.variant !== "riichi" && hasHouseRuleOverrides(rules))
+      return fail("House-rule overrides require a Riichi table");
+    format.houseRules = rules;
+  }
+  return format;
 }
 function poolKey(f: Format) {
   return [f.variant, f.length, f.pace, "pl-v1"].join("/");
@@ -190,10 +217,18 @@ export class OnlineTables {
     if (origin === "ranked" && !actor.user_id)
       return fail("Sign in to play Ranked", 403);
     const id = randomUUID();
+    const previous = origin === "custom" ? (f as Partial<Room>).table_options : null;
+    const tableOptions: RoomOptions | null = origin === "custom" ? {
+      version: 1,
+      botDifficulty: normalizeBotDifficulty(f.botDifficulty ?? previous?.botDifficulty),
+      houseRules: f.variant === "riichi"
+        ? normalizeHouseRules(f.houseRules ?? previous?.houseRules)
+        : DEFAULT_HOUSE_RULES,
+    } : null;
     const room = (
       await db.query<Room>(
-        `INSERT INTO online_rooms(id,host,variant,length,pace,origin,invite,parent)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+        `INSERT INTO online_rooms(id,host,variant,length,pace,origin,invite,parent,table_options)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
         [
           id,
           actor.id,
@@ -203,6 +238,7 @@ export class OnlineTables {
           origin,
           origin === "custom" ? newToken() : null,
           parent,
+          tableOptions,
         ],
       )
     ).rows[0]!;
@@ -253,7 +289,9 @@ export class OnlineTables {
       return fail("Invite expired or unavailable", 404);
     const row = (
       await this.db.query(
-        `SELECT r.variant,r.length,r.pace,(SELECT p.name FROM online_players p WHERE p.id=r.host) AS host
+        `SELECT r.variant,r.length,r.pace,
+          r.table_options AS "tableOptions",
+          (SELECT p.name FROM online_players p WHERE p.id=r.host) AS host
         FROM online_rooms r WHERE r.invite=$1 AND r.origin='custom' AND r.state='waiting'`,
         [invite],
       )
@@ -297,6 +335,9 @@ export class OnlineTables {
     }
     room.state = "playing";
     room.journal = newJournal();
+    if (room.origin === "custom" && room.table_options) {
+      room.journal.rules = { seed: "online-" + room.id, options: room.table_options };
+    }
     await db.query(
       "UPDATE online_rooms SET state='playing',listed=false,invite=NULL WHERE id=$1",
       [room.id],
@@ -414,7 +455,7 @@ export class OnlineTables {
     const room =
       (
         await db.query<Room>(
-          `SELECT id,variant,length,pace,origin,state,host,listed,invite,result,rating_void_reason
+          `SELECT id,variant,length,pace,origin,state,host,listed,invite,result,rating_void_reason,table_options
       FROM online_rooms WHERE id=$1 FOR SHARE`,
           [uuid(id)],
         )
@@ -436,6 +477,7 @@ export class OnlineTables {
       length: room.length,
       pace: room.pace,
       origin: room.origin,
+      tableOptions: room.table_options,
       state: room.state,
       host: room.host === actor,
       listed: room.listed,
@@ -649,6 +691,7 @@ export class OnlineTables {
       length: room.length as "east" | "south",
       humanSeat: me.seat,
       decisions: engine.positions.map((p) => p.action),
+      ...(room.journal!.rules ? { houseRules: room.journal!.rules.options.houseRules } : {}),
       walls: room.journal!.walls,
       id: room.id,
     };

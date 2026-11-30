@@ -872,7 +872,7 @@ export class Game {
     const counts = countsOf(player.tiles);
     let fourthTileBlocked = false;
     if (!this.houseRules.allowFourthTilePickup && phase === "call") {
-      let visibleCopies = 0;
+      let visibleCopies = this.indicators().filter((indicator) => indicator.type === tile.type).length;
       for (const p of this.players) {
         for (const d of p.discards) {
           if (!d.called && d.tile.type === tile.type) visibleCopies++;
@@ -1264,13 +1264,12 @@ export class Game {
       const cap = this.houseRules.tableScoreLimit;
       const rawTotal = payments.reduce((sum, p) => sum + p.amount, 0);
       if (rawTotal > cap) {
-        let remaining = cap;
-        const scaled = payments.map((p, idx) => {
-          if (idx === payments.length - 1) return { seat: p.seat, amount: Math.max(0, remaining) };
-          const share = Math.min(remaining, Math.floor(((p.amount * cap) / rawTotal) / 100) * 100);
-          remaining -= share;
-          return { seat: p.seat, amount: share };
-        });
+        // A cap is a ceiling. Floor equivalent shares independently so seat
+        // order cannot change what any payer owes.
+        const scaled = payments.map(({ seat, amount }) => ({
+          seat,
+          amount: Math.floor((amount / rawTotal) * cap / 100) * 100,
+        }));
         payments.splice(0, payments.length, ...scaled);
         gained = result.stickPoints + payments.reduce((sum, p) => sum + p.amount, 0);
       }
