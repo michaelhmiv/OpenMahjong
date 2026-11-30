@@ -147,6 +147,7 @@ const FILE_NAMESPACES = {
   "american-lesson-ui.ts": "learn.american.ui",
   "tile-info.ts": "ui.tiles",
   "app.ts": "ui.app",
+  "table-options-ui.ts": "ui.table-options",
   "records.ts": "ui.stats",
   "hand-groups.ts": "play.groups",
   "online.ts": "online",

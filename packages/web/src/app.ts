@@ -26,6 +26,8 @@ import {
   countsOfTiles,
   doraWeightsOf,
   evaluateDiscards,
+  normalizeBotDifficulty,
+  type BotDifficulty,
 } from "@openmahjong/ai";
 import {
   GOOGLE_START_URL,
@@ -69,7 +71,8 @@ import {
   signInWithGoogleNative,
   signOutNative,
 } from "./native-auth.js";
-import { AiDriver } from "./drivers.js";
+import { AiDriver, VariantAiDriver } from "./drivers.js";
+import { BOT_DIFFICULTY_OPTIONS } from "./table-options-ui.js";
 import { TableModel, foldEvents, tileById, type WinInfo } from "./model.js";
 import {
   ZERO_HAND_STATS,
@@ -1181,6 +1184,7 @@ export class App {
     body.append(seg);
 
     body.append(this.guidedRowEl());
+    body.append(this.difficultyRowEl());
 
     const play = h("button", { class: "pillbtn primary play" }, tx("ui.app.play", "Play"));
     play.addEventListener("click", () => {
@@ -1327,6 +1331,82 @@ export class App {
     gsw.append(ginput, h("span", { class: "tr" }));
     grow.append(glab, gsw);
     return grow;
+  }
+
+  /** Bot difficulty row (119-finish frame 01): the variant picker's
+   *  grammar — a labelled .seg under the guided row, inside the setup
+   *  group — bound to the same single setting as the More tab row.
+   *  Radio-group semantics with roving tabindex and arrow-key
+   *  movement, matching the variant picker exactly. The choice is
+   *  captured by the AI drivers when a game starts (startGame /
+   *  startVariantGame); changing it mid-game never retunes the
+   *  running table. */
+  private difficultyRowEl(): HTMLElement {
+    const wrap = h("div", { class: "play-variant-label diffwrap" }, tx("ui.app.bot-difficulty", "Bot difficulty"));
+    const picker = h("div", { class: "seg play-variant-seg diffseg", role: "radiogroup", "aria-label": tx("ui.app.bot-difficulty", "Bot difficulty") });
+    const current = normalizeBotDifficulty(this.settings.botDifficulty);
+    const choose = (d: BotDifficulty) => {
+      if (current === d) return;
+      this.settings = { ...this.settings, botDifficulty: d };
+      this.persistSettings();
+      this.renderPlay();
+    };
+    BOT_DIFFICULTY_OPTIONS.forEach((opt, i) => {
+      const selected = current === opt.value;
+      const b = h("button", {
+        type: "button",
+        class: selected ? "on" : "",
+        role: "radio",
+        "aria-checked": String(selected),
+        tabindex: selected ? "0" : "-1",
+      }, tx(opt.key, opt.label));
+      b.addEventListener("click", () => choose(opt.value));
+      b.addEventListener("keydown", (ev) => {
+        let next: number | null = null;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") next = (i + 1) % BOT_DIFFICULTY_OPTIONS.length;
+        else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") next = (i + BOT_DIFFICULTY_OPTIONS.length - 1) % BOT_DIFFICULTY_OPTIONS.length;
+        else if (ev.key === tx("ui.app.home", "Home")) next = 0;
+        else if (ev.key === "End") next = BOT_DIFFICULTY_OPTIONS.length - 1;
+        if (next === null || next === i) return;
+        ev.preventDefault();
+        choose(BOT_DIFFICULTY_OPTIONS[next]!.value);
+        // renderPlay rebuilt the seg; move focus to the new selection.
+        this.screens.get("home")?.querySelectorAll<HTMLButtonElement>(".diffseg button")[next]?.focus();
+      });
+      picker.append(b);
+    });
+    wrap.append(picker);
+    return wrap;
+  }
+
+  /** The Settings (More tab) bot-difficulty segment (119-finish
+   *  frame 02): a plain .seg spanning the wrapped .setrow under its
+   *  label and description. Selection updates in place — the More
+   *  page does not re-render for a settings change. */
+  private difficultySegEl(): HTMLElement {
+    const seg = h("div", { class: "seg", role: "radiogroup", "aria-label": tx("ui.app.bot-difficulty", "Bot difficulty") });
+    const buttons = BOT_DIFFICULTY_OPTIONS.map((opt) => {
+      const selected = normalizeBotDifficulty(this.settings.botDifficulty) === opt.value;
+      const b = h("button", {
+        type: "button",
+        class: selected ? "on" : "",
+        role: "radio",
+        "aria-checked": String(selected),
+      }, tx(opt.key, opt.label));
+      b.addEventListener("click", () => {
+        if (normalizeBotDifficulty(this.settings.botDifficulty) === opt.value) return;
+        this.settings = { ...this.settings, botDifficulty: opt.value };
+        this.persistSettings();
+        buttons.forEach((other, j) => {
+          const on = BOT_DIFFICULTY_OPTIONS[j]!.value === opt.value;
+          other.className = on ? "on" : "";
+          other.setAttribute("aria-checked", String(on));
+        });
+      });
+      return b;
+    });
+    seg.append(...buttons);
+    return seg;
   }
 
   /** Restore the saved game and read its live state off the folded
@@ -1942,6 +2022,16 @@ export class App {
         if (this.runner) this.renderTable();
       })),
     );
+    // Bot difficulty (119-finish frame 02): the row wraps — a
+    // four-button segment cannot fit a .setrow's right-hand control
+    // slot, so the segment spans the row under the label.
+    const diffRow = row(
+      tx("ui.app.bot-difficulty", "Bot difficulty"),
+      tx("ui.app.strength-of-the-cpu-opponents-in-solo-games", "Strength of the CPU opponents in solo games."),
+      this.difficultySegEl(),
+    );
+    diffRow.classList.add("diffrow");
+    page.append(diffRow);
 
     // LANGUAGE (i18n switcher v1, frames 01/02): the section sits
     // between SETTINGS and ABOUT — language is a preference, not an
@@ -2267,7 +2357,7 @@ export class App {
 
   private startVariantGame(variant: VariantId, seed = `om-${Date.now().toString(36)}`): void {
     this.generation++;this.playing=false;this.runner=null;
-    this.variantRunner=new VariantRunner({seed,variant,length:this.variantLength,humanSeat:0});
+    this.variantRunner=new VariantRunner({seed,variant,length:this.variantLength,humanSeat:0,aiDriver:new VariantAiDriver(normalizeBotDifficulty(this.settings.botDifficulty))});
     trackGameStarted(variant, this.variantLength, this.settings.guided);
     this.variantRunner.advance();this.saveVariantGame();this.showScreen("variant-table");
   }
@@ -2369,7 +2459,7 @@ export class App {
     this.generation++;
     const seed = opts.seed ?? `om-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
     this.variantRunner = null;
-    this.runner = new GameRunner({ seed, length, humanSeat: 0, aiDriver: new AiDriver() });
+    this.runner = new GameRunner({ seed, length, humanSeat: 0, aiDriver: new AiDriver(false, normalizeBotDifficulty(this.settings.botDifficulty)) });
     trackGameStarted("riichi", length, this.settings.guided);
     this.resetDisplay();
     this.historyRecorded = false;

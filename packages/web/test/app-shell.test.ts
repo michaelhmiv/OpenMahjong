@@ -163,15 +163,17 @@ describe("app shell: Play states", () => {
 });
 
 describe("app shell: Play variant picker (segment control)", () => {
+  // Scoped by aria-label: the Bot difficulty picker (119-finish)
+  // shares the .play-variant-seg grammar on the same tab.
   const segButtons = () =>
-    [...root.querySelectorAll<HTMLButtonElement>("#screen-home .play-variant-seg button")];
+    [...root.querySelectorAll<HTMLButtonElement>("#screen-home .play-variant-seg[aria-label=\"Play variant\"] button")];
   const checkedLabel = () =>
     segButtons().find((b) => b.getAttribute("aria-checked") === "true")?.textContent;
 
   it("renders four radio segments with the real labels and no Play select", async () => {
     new App(root);
     await settle();
-    const group = root.querySelector("#screen-home .play-variant-seg");
+    const group = root.querySelector("#screen-home .play-variant-seg[aria-label=\"Play variant\"]");
     expect(group?.getAttribute("role")).toBe("radiogroup");
     expect(group?.getAttribute("aria-label")).toBe("Play variant");
     expect(segButtons().map((b) => b.textContent)).toEqual([

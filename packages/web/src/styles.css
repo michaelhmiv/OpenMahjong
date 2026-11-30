@@ -536,6 +536,16 @@ html.large .pond.ownpond { width: calc(6 * 22px + 5 * 1.5px + 6px); }
 }
 .setrow .lab { font-size: 15px; font-weight: 600; }
 .setrow .note { font-size: 12px; color: var(--dim); margin-top: 2px; max-width: 230px; }
+/* Bot difficulty row (119-finish frame 02): the .setrow wraps — a
+   four-button segment cannot fit the right-hand control slot, so
+   label + description sit on the first line and the segment spans
+   the row's full width under them. The segment wears the medium
+   layer's Play-segment treatment (10px bar, 6px buttons, section-15
+   face-tint selection) that medium.css scopes to .playbody. */
+.setrow.diffrow { flex-wrap: wrap; }
+.setrow.diffrow .seg { width: 100%; margin-top: 10px; background: var(--panel); border-radius: 10px; padding: 4px; gap: 4px; }
+.setrow.diffrow .seg button { flex: 1 1 0; min-width: 0; border-radius: 6px; min-height: 40px; }
+.setrow.diffrow .seg button.on { background: var(--tint); color: var(--on-tint); box-shadow: var(--tint-lit), var(--tint-shadow); }
 .switch { position: relative; width: 52px; height: 44px; flex: 0 0 52px; }
 .switch input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .switch .tr { position: absolute; inset: 6px 0; background: var(--line); border-radius: 999px; transition: background 0.15s; }
@@ -889,7 +899,11 @@ html.large #table.armed .handrow .drawn { transform: translateY(-12px); }
 .playbody .table-tools-entry { width: 100%; }
 
 /* The dealt-hand fan: the section-4 winning hand, fanned. */
-.fanwrap { position: relative; width: 390px; margin: 10px -28px 0; height: 88px; flex: 0 0 auto; }
+/* z-index 0 (119-finish): the fan's tiles carry z-index 1-14 to
+   order themselves inside .fanwrap; without a stacking context here
+   they paint over a .sheet (z-index 5) tall enough to reach the fan
+   — the create-custom-room sheet is the first one that tall. */
+.fanwrap { position: relative; z-index: 0; width: 390px; margin: 10px -28px 0; height: 88px; flex: 0 0 auto; }
 .fanwrap::after { content: ""; position: absolute; left: 24px; right: 24px; bottom: 0; height: 12px; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0) 70%); }
 .t-fan { width: 33px; height: 46px; position: absolute; transform-origin: 50% 100%; }
 .t-fan .edge { position: absolute; left: 1px; right: 1px; bottom: -3px; height: 6px; background: #d2c8ad; border-radius: 0 0 3px 3px; z-index: -1; }

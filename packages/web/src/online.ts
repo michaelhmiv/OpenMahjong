@@ -22,8 +22,10 @@
  *   riichi tables, fed by the server's complete-record endpoint.
  */
 import {
+  DEFAULT_HOUSE_RULES,
   tileName,
   type CallAction,
+  type HouseRulesConfig,
   type TurnAction,
   type VariantPublicView,
   type Tile,
@@ -39,6 +41,13 @@ import { mountBoardReview } from "./board-review-ui.js";
 import { buildAnalyze, type AnalyzeData } from "./analyze.js";
 import { mountAnalyze } from "./analyze-ui.js";
 import { pluralS, t, tx } from "./i18n/index.js";
+import {
+  CHOW_OPTIONS,
+  SCORE_LIMIT_OPTIONS,
+  chowOptionLabel,
+  houseRulesField,
+  houseRulesSummary,
+} from "./table-options-ui.js";
 import { availableViewportHeight } from "./viewport.js";
 import "./online.css";
 
@@ -586,6 +595,134 @@ export async function onlineApp(root: HTMLElement) {
     col.append(error);
     const enter = async (path: string, body?: unknown) =>
       toRoom((await api<{ id: string }>(path, body)).id);
+    /** Create-custom-room sheet (119-finish frame 03): the lobby's
+     *  pickers carried into a sheet, plus the House rules section
+     *  (#121's four controls in segment/toggle grammar) shown only
+     *  for Riichi — the server accepts house-rule overrides only at
+     *  a Riichi table (formatOf), and the sheet mirrors that gate.
+     *  Picks are local to the sheet; Cancel discards them. On Create,
+     *  `houseRules` is sent only when the rules carry overrides —
+     *  an all-default room omits the field entirely. */
+    const openCreateSheet = () => {
+      const cs: Format & { rules: HouseRulesConfig } = {
+        variant: selected.variant,
+        length: selected.length,
+        pace: selected.pace,
+        rules: { ...DEFAULT_HOUSE_RULES },
+      };
+      if (cs.variant === "riichi" && cs.length === "full") cs.length = "east";
+      const content = el("div");
+      const closeRef: { fn?: () => void } = {};
+      const toggleRow = (label: string, checked: boolean, onChange: (v: boolean) => void) => {
+        const row = el("div", "", "mp-toggle");
+        const input = el("input");
+        input.type = "checkbox";
+        input.checked = checked;
+        input.setAttribute("aria-label", label);
+        input.onchange = () => onChange(input.checked);
+        const sw = el("label", "", "switch");
+        sw.append(input, el("span", "", "tr"));
+        row.append(el("span", label, "lab"), sw);
+        return row;
+      };
+      const renderCreate = () => {
+        const csLengthOptions: [string, string][] =
+          cs.variant === "riichi"
+            ? [
+                ["east", lengthName("east")],
+                ["south", lengthName("south")],
+              ]
+            : [
+                ["east", lengthName("east", true)],
+                ["south", lengthName("south", true)],
+                ["full", lengthName("full", true)],
+              ];
+        const parts: HTMLElement[] = [
+          sheetHead(tx("online.lobby.create-room", "Create custom room"), "", () => closeRef.fn?.()),
+          seg(tx("online.lobby.rules", "Rules"), variantOptions, cs.variant, (v) => {
+            cs.variant = v;
+            if (v === "riichi" && cs.length === "full") cs.length = "east";
+            renderCreate();
+          }, true),
+          seg(tx("online.lobby.length", "Length"), csLengthOptions, cs.length, (v) => {
+            cs.length = v;
+            renderCreate();
+          }),
+          seg(
+            tx("online.lobby.pace", "Pace"),
+            [
+              ["live", lab(paceLabels.live)],
+              ["relaxed", lab(paceLabels.relaxed)],
+              ["correspondence", lab(paceLabels.correspondence)],
+            ],
+            cs.pace,
+            (v) => {
+              cs.pace = v as Pace;
+              renderCreate();
+            },
+            true,
+          ),
+        ];
+        if (cs.variant === "riichi") {
+          parts.push(el("p", tx("online.create.house-rules", "House rules"), "mp-seclab"));
+          parts.push(el("div", tx("online.create.max-chows", "Max chows per hand"), "hrlab"));
+          parts.push(
+            seg(
+              tx("online.create.max-chows", "Max chows per hand"),
+              CHOW_OPTIONS.map((o) => [String(o.value), chowOptionLabel(o)] as [string, string]),
+              String(cs.rules.maxChows),
+              (v) => {
+                cs.rules = { ...cs.rules, maxChows: v === "null" ? null : Number(v) };
+                renderCreate();
+              },
+              true,
+            ),
+          );
+          parts.push(el("div", tx("online.create.score-limit", "Table score limit"), "hrlab"));
+          parts.push(
+            seg(
+              tx("online.create.score-limit", "Table score limit"),
+              SCORE_LIMIT_OPTIONS.map((o) => [String(o.value), tx(o.key, o.label)] as [string, string]),
+              String(cs.rules.tableScoreLimit),
+              (v) => {
+                cs.rules = { ...cs.rules, tableScoreLimit: v === "null" ? null : Number(v) };
+                renderCreate();
+              },
+              true,
+            ),
+          );
+          parts.push(
+            toggleRow(tx("online.create.fourth-tile", "Allow claiming 4th visible tile"), cs.rules.allowFourthTilePickup, (v) => {
+              cs.rules = { ...cs.rules, allowFourthTilePickup: v };
+            }),
+            toggleRow(tx("online.create.seat-winds", "Randomize starting seat winds"), cs.rules.randomizeSeatWinds, (v) => {
+              cs.rules = { ...cs.rules, randomizeSeatWinds: v };
+            }),
+          );
+        }
+        const hact = el("div", "", "hact");
+        hact.append(
+          button(tx("online.create.cancel", "Cancel"), () => closeRef.fn?.(), "hbtn"),
+          button(tx("online.create.create-room", "Create room"), async () => {
+            const body: Record<string, unknown> = {
+              variant: cs.variant,
+              length: cs.length,
+              pace: cs.pace,
+            };
+            if (cs.variant === "riichi") {
+              const field = houseRulesField(cs.rules);
+              if (field) body.houseRules = field;
+            }
+            closeRef.fn?.();
+            await enter("rooms", body);
+          }, "hbtn primary"),
+        );
+        parts.push(hact);
+        content.replaceChildren(...parts);
+      };
+      renderCreate();
+      closeRef.fn = openSheet(screen, content);
+    };
     const actions = el("div", "", "mp-actions");
     const duo = el("div", "", "mp-duo");
     if (data.enabled.friendly)
@@ -612,7 +749,7 @@ export async function onlineApp(root: HTMLElement) {
     actions.append(duo);
     if (data.enabled.custom) {
       const create = button(tx("online.lobby.create-room", "Create custom room"), () =>
-        enter("rooms", { ...selected }), "pillbtn mp-create");
+        openCreateSheet(), "pillbtn mp-create");
       create.innerHTML = FRIENDS_ICON + `<span>${tx("online.lobby.create-room", "Create custom room")}</span>`;
       actions.append(create);
     }
@@ -895,17 +1032,27 @@ export async function onlineApp(root: HTMLElement) {
     const err = el("p", "", "online-error");
     err.setAttribute("role", "alert");
     try {
-      const facts = await api<Format & { host: string | null }>(
-        "rooms/preview?invite=" + encodeURIComponent(code),
-      );
+      const facts = await api<
+        Format & {
+          host: string | null;
+          tableOptions?: { houseRules?: HouseRulesConfig } | null;
+        }
+      >("rooms/preview?invite=" + encodeURIComponent(code));
       const p = el("p", tx("online.join.as-name", "Join this custom room as {0}?", me!.name), "mp-joinp");
       const factsEl = el("div", "", "mp-facts");
-      for (const [k, v] of [
+      // House rules (119-finish frame 04): one facts row, only when
+      // the room's rules differ from the defaults — houseRulesSummary
+      // returns "" for a default-rules room, and the row is omitted.
+      const rulesSummary = houseRulesSummary(facts.tableOptions?.houseRules);
+      const factRows: [string, string][] = [
         [tx("online.fact.host", "Host"), facts.host ?? "—"],
         [tx("online.lobby.rules", "Rules"), variantName(facts.variant)],
         [tx("online.lobby.length", "Length"), lengthName(facts.length)],
         [tx("online.lobby.pace", "Pace"), lab(paceShort[facts.pace])],
-      ] as [string, string][]) {
+      ];
+      if (rulesSummary)
+        factRows.push([tx("online.fact.house-rules", "House rules"), rulesSummary]);
+      for (const [k, v] of factRows) {
         const row = el("div", "", "row");
         row.append(el("span", k, "k"), el("span", v, "v"));
         factsEl.append(row);

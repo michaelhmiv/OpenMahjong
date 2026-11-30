@@ -1,70 +1,124 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { DEFAULT_HOUSE_RULES, type HouseRulesConfig } from "@openmahjong/engine";
 import {
-  mountBotAndAssistSettings,
-  mountHouseRulesPanel,
+  BOT_DIFFICULTY_OPTIONS,
+  CHOW_OPTIONS,
+  SCORE_LIMIT_OPTIONS,
+  chowOptionLabel,
+  houseRulesField,
+  houseRulesSummary,
+  isDefaultHouseRules,
 } from "../src/table-options-ui.js";
 
-describe("Bot difficulty, table assists & HouseRulesConfig UI panels (#119)", () => {
-  it("updates bot difficulty and table assist toggles", () => {
-    const el = document.createElement("div");
-    const updates: unknown[] = [];
-    const ctrl = mountBotAndAssistSettings(el, {
-      initial: { botDifficulty: "strong", sortDiscardPile: false, readyHandAlerts: false },
-      onChange: (next) => updates.push(next),
-    });
+/**
+ * The #119 finishing module: option metadata for the segment
+ * controls (Play/Settings difficulty, create-sheet house rules) and
+ * the house-rules request/summary logic. The DOM wiring itself is
+ * covered by difficulty-wiring.test.ts and create-room-sheet.test.ts.
+ */
 
-    const select = el.querySelector<HTMLSelectElement>('select[name="bot-difficulty"]')!;
-    select.value = "expert";
-    select.dispatchEvent(new Event("change"));
+const rules = (patch: Partial<HouseRulesConfig>): HouseRulesConfig => ({
+  ...DEFAULT_HOUSE_RULES,
+  ...patch,
+});
 
-    const sortBox = el.querySelector<HTMLInputElement>('input[name="sort-discard-pile"]')!;
-    sortBox.checked = true;
-    sortBox.dispatchEvent(new Event("change"));
-
-    const readyBox = el.querySelector<HTMLInputElement>('input[name="ready-hand-alerts"]')!;
-    readyBox.checked = true;
-    readyBox.dispatchEvent(new Event("change"));
-
-    expect(ctrl.getValue()).toEqual({
-      botDifficulty: "expert",
-      sortDiscardPile: true,
-      readyHandAlerts: true,
-    });
-    expect(updates).toHaveLength(3);
-    ctrl.destroy();
+describe("option metadata (#119 finishing)", () => {
+  it("offers the four difficulty tiers in display order", () => {
+    expect(BOT_DIFFICULTY_OPTIONS.map((o) => o.value)).toEqual([
+      "beginner",
+      "medium",
+      "strong",
+      "expert",
+    ]);
+    expect(BOT_DIFFICULTY_OPTIONS.map((o) => o.label)).toEqual([
+      "Beginner",
+      "Medium",
+      "Strong",
+      "Expert",
+    ]);
   });
 
-  it("normalizes and emits HouseRulesConfig overrides", () => {
-    const el = document.createElement("div");
-    const updates: unknown[] = [];
-    const ctrl = mountHouseRulesPanel(el, {
-      onChange: (next) => updates.push(next),
-    });
+  it("offers unlimited + 0..4 chows with #121's labels", () => {
+    expect(CHOW_OPTIONS.map((o) => o.value)).toEqual([null, 0, 1, 2, 3, 4]);
+    expect(CHOW_OPTIONS.map((o) => chowOptionLabel(o))).toEqual([
+      "Unlimited",
+      "0 (No chows)",
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+  });
 
-    const chowSelect = el.querySelector<HTMLSelectElement>('select[name="max-chows"]')!;
-    chowSelect.value = "1";
-    chowSelect.dispatchEvent(new Event("change"));
+  it("offers the score limits with the frame's short labels", () => {
+    expect(SCORE_LIMIT_OPTIONS.map((o) => o.value)).toEqual([
+      null,
+      8000,
+      12000,
+      16000,
+      32000,
+    ]);
+    expect(SCORE_LIMIT_OPTIONS.map((o) => o.label)).toEqual([
+      "Uncapped",
+      "8,000",
+      "12,000",
+      "16,000",
+      "32,000",
+    ]);
+  });
+});
 
-    const limitSelect = el.querySelector<HTMLSelectElement>('select[name="table-score-limit"]')!;
-    limitSelect.value = "12000";
-    limitSelect.dispatchEvent(new Event("change"));
+describe("house-rules request field", () => {
+  it("is undefined for default rules — the client omits the field", () => {
+    expect(isDefaultHouseRules(DEFAULT_HOUSE_RULES)).toBe(true);
+    expect(houseRulesField(DEFAULT_HOUSE_RULES)).toBeUndefined();
+    expect(houseRulesField(null)).toBeUndefined();
+    expect(houseRulesField(undefined)).toBeUndefined();
+  });
 
-    const fourthBox = el.querySelector<HTMLInputElement>('input[name="allow-fourth-tile-pickup"]')!;
-    fourthBox.checked = false;
-    fourthBox.dispatchEvent(new Event("change"));
+  it("carries the normalized config when any rule is overridden", () => {
+    expect(isDefaultHouseRules(rules({ maxChows: 1 }))).toBe(false);
+    expect(houseRulesField(rules({ maxChows: 1 }))).toEqual(rules({ maxChows: 1 }));
+    expect(houseRulesField(rules({ randomizeSeatWinds: true }))).toEqual(
+      rules({ randomizeSeatWinds: true }),
+    );
+  });
+});
 
-    const windBox = el.querySelector<HTMLInputElement>('input[name="randomize-seat-winds"]')!;
-    windBox.checked = true;
-    windBox.dispatchEvent(new Event("change"));
+describe("house-rules summary line (frame 04)", () => {
+  it("is empty for default rules — the preview shows no row", () => {
+    expect(houseRulesSummary(DEFAULT_HOUSE_RULES)).toBe("");
+    expect(houseRulesSummary(null)).toBe("");
+  });
 
-    expect(ctrl.getValue()).toEqual({
-      maxChows: 1,
-      tableScoreLimit: 12000,
-      allowFourthTilePickup: false,
-      randomizeSeatWinds: true,
-    });
-    expect(updates).toHaveLength(4);
-    ctrl.destroy();
+  it("composes the frame's example exactly", () => {
+    expect(
+      houseRulesSummary(rules({ maxChows: 1, tableScoreLimit: 12000 })),
+    ).toBe("Max 1 chow · Score limit 12,000");
+  });
+
+  it("composes a fragment per non-default option, in frame order", () => {
+    expect(houseRulesSummary(rules({ maxChows: 0 }))).toBe("No chows");
+    expect(houseRulesSummary(rules({ maxChows: 3 }))).toBe("Max 3 chows");
+    expect(houseRulesSummary(rules({ tableScoreLimit: 8000 }))).toBe(
+      "Score limit 8,000",
+    );
+    expect(houseRulesSummary(rules({ allowFourthTilePickup: false }))).toBe(
+      "No 4th-tile claims",
+    );
+    expect(houseRulesSummary(rules({ randomizeSeatWinds: true }))).toBe(
+      "Random seat winds",
+    );
+    expect(
+      houseRulesSummary(
+        rules({
+          maxChows: 2,
+          tableScoreLimit: 32000,
+          allowFourthTilePickup: false,
+          randomizeSeatWinds: true,
+        }),
+      ),
+    ).toBe("Max 2 chows · Score limit 32,000 · No 4th-tile claims · Random seat winds");
   });
 });
