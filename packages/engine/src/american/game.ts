@@ -54,6 +54,10 @@ export interface AmericanWinResult {
   readonly payments: readonly { readonly seat: number; readonly amount: number }[];
 }
 
+export type AmericanClaim =
+  | { readonly seat: number; readonly type: "mahjong"; readonly isBot?: boolean }
+  | { readonly seat: number; readonly type: "exposure"; readonly tileIds: readonly number[] };
+
 export interface AmericanGameOptions {
   readonly seed: string | number;
   readonly card: AmericanCardDefinition;
@@ -75,6 +79,7 @@ export class AmericanGame {
   readonly wall: AmericanTile[];
   private wallPtr = 0;
   currentTurn: number;
+  turnStage: "draw" | "discard" | "claims" = "discard";
   phase: "charleston" | "playing" | "finished" = "charleston";
   readonly charleston: CharlestonSession;
   lastDiscard: { readonly seat: number; readonly tile: AmericanTile } | null = null;
@@ -85,6 +90,8 @@ export class AmericanGame {
     this.card = options.card;
     this.compiled = compileCard(options.card);
     this.dealer = options.dealer ?? 0;
+    if (!Number.isInteger(this.dealer) || this.dealer < 0 || this.dealer > 3)
+      throw new Error("Invalid American Mahjong dealer seat");
     this.continueAfterBotWin = options.continueAfterBotWin ?? false;
     this.allowExposureAnalysis = options.allowExposureAnalysis ?? true;
     this.wall = createAmericanWall(this.seed);
@@ -121,7 +128,7 @@ export class AmericanGame {
 
   /** Sync racks from a completed Charleston session and enter active play. */
   finishCharleston(): void {
-    if (this.charleston.phase !== "complete") {
+    if (this.phase !== "charleston" || this.charleston.phase !== "complete") {
       throw new Error(`Charleston is still in phase ${this.charleston.phase}`);
     }
     for (let seat = 0; seat < 4; seat++) {
@@ -133,12 +140,13 @@ export class AmericanGame {
 
   /** Skip Charleston (useful for testing or quick practice hands). */
   skipCharleston(): void {
+    if (this.phase !== "charleston") throw new Error("Charleston has already ended");
     this.phase = "playing";
     this.currentTurn = this.dealer;
   }
 
   draw(seat: number): AmericanTile | null {
-    if (this.phase !== "playing" || seat !== this.currentTurn) {
+    if (this.phase !== "playing" || this.turnStage !== "draw" || seat !== this.currentTurn) {
       throw new Error(`Seat ${seat} cannot draw right now`);
     }
     if (this.wallPtr >= this.wall.length) {
@@ -147,13 +155,13 @@ export class AmericanGame {
     }
     const tile = this.wall[this.wallPtr++]!;
     this.players[seat]!.rack.push(tile);
-    this.lastDiscard = null;
+    this.turnStage = "discard";
     return tile;
   }
 
   /** List all legal on-turn Joker swaps available to `seat`. */
   legalJokerSwaps(seat: number): JokerSwapOption[] {
-    if (this.phase !== "playing" || seat !== this.currentTurn) return [];
+    if (this.phase !== "playing" || this.turnStage !== "discard" || seat !== this.currentTurn) return [];
     const rack = this.players[seat]!.rack;
     const options: JokerSwapOption[] = [];
     for (const target of this.players) {
@@ -180,7 +188,7 @@ export class AmericanGame {
    * rack into an exposed meld containing a Joker and take the Joker into `seat`'s rack.
    */
   swapJoker(seat: number, targetSeat: number, exposureIndex: number): AmericanTile {
-    if (this.phase !== "playing" || seat !== this.currentTurn) {
+    if (this.phase !== "playing" || this.turnStage !== "discard" || seat !== this.currentTurn) {
       throw new Error(`Seat ${seat} cannot swap a Joker out of turn`);
     }
     const actor = this.players[seat]!;
@@ -205,12 +213,11 @@ export class AmericanGame {
     return takenJoker;
   }
 
-  /** Claim the last discard to expose a pung/kong/quint/sextet (>= 3 tiles). */
-  claimExposure(
+  private proposedExposure(
     seat: number,
     fromRackIds: readonly number[],
   ): AmericanExposure {
-    if (this.phase !== "playing" || !this.lastDiscard) {
+    if (this.phase !== "playing" || this.turnStage !== "claims" || !this.lastDiscard) {
       throw new Error("No discard available to claim");
     }
     if (seat === this.lastDiscard.seat) {
@@ -222,8 +229,8 @@ export class AmericanGame {
     }
     const actor = this.players[seat]!;
     const ids = new Set(fromRackIds);
-    if (ids.size !== fromRackIds.length || fromRackIds.length < 2) {
-      throw new Error("Exposure claim must use at least 2 distinct rack tiles");
+    if (ids.size !== fromRackIds.length || fromRackIds.length < 2 || fromRackIds.length > 5) {
+      throw new Error("Exposure claim must use two to five distinct rack tiles");
     }
     const taken: AmericanTile[] = [];
     for (const id of fromRackIds) {
@@ -234,19 +241,76 @@ export class AmericanGame {
       }
       taken.push(tile);
     }
-    actor.rack = actor.rack.filter((t) => !ids.has(t.id));
-    const exposure: AmericanExposure = {
-      tileType: discard.type,
-      tiles: [discard, ...taken],
-    };
-    actor.exposures.push(exposure);
-    this.lastDiscard = null;
-    this.currentTurn = seat;
+    const exposure = { tileType: discard.type, tiles: [discard, ...taken] };
+    if (analyzeOpponentExposures([...actor.exposures, exposure], this.compiled, 1).length === 0) {
+      throw new Error("Exposure does not match an open card line");
+    }
     return exposure;
   }
 
+  legalExposureClaims(seat: number): readonly (readonly number[])[] {
+    const discard = this.lastDiscard;
+    const actor = this.players[seat];
+    if (this.phase !== "playing" || this.turnStage !== "claims" || !discard
+        || discard.seat === seat || isAmericanJoker(discard.tile) || !actor) return [];
+    const naturals = actor.rack.filter((t) => t.type === discard.tile.type);
+    const jokers = actor.rack.filter(isAmericanJoker);
+    const options: number[][] = [];
+    for (let count = 2; count <= 5; count++) {
+      for (let natural = Math.min(count, naturals.length); natural >= Math.max(0, count - jokers.length); natural--) {
+        const selected = [...naturals.slice(0, natural), ...jokers.slice(0, count - natural)].map((t) => t.id);
+        const tiles = [discard.tile, ...actor.rack.filter((t) => selected.includes(t.id))];
+        if (analyzeOpponentExposures([...actor.exposures, { tileType: discard.tile.type, tiles }], this.compiled, 1).length) {
+          options.push(selected);
+        }
+      }
+    }
+    return options;
+  }
+
+  claimExposure(seat: number, fromRackIds: readonly number[]): AmericanExposure {
+    const exposure = this.proposedExposure(seat, fromRackIds);
+    const actor = this.players[seat]!;
+    const used = new Set(fromRackIds);
+    actor.rack = actor.rack.filter((tile) => !used.has(tile.id));
+    actor.exposures.push(exposure);
+    this.consumeDiscard();
+    this.currentTurn = seat;
+    this.turnStage = "discard";
+    return exposure;
+  }
+
+  private consumeDiscard(): void {
+    const discard = this.lastDiscard!;
+    this.players[discard.seat]!.discards.pop();
+    this.lastDiscard = null;
+  }
+
+  /** Resolve one discard window. Mahjong takes priority over all exposures. */
+  resolveClaims(claims: readonly AmericanClaim[]): AmericanWinResult | AmericanExposure | null {
+    if (this.phase !== "playing" || this.turnStage !== "claims" || !this.lastDiscard)
+      throw new Error("No open discard claim window");
+    const from = this.lastDiscard.seat;
+    for (const claim of claims) {
+      if (claim.type === "exposure") this.proposedExposure(claim.seat, claim.tileIds);
+      else if (!this.winningHandsFor(claim.seat, true).length) throw new Error("Invalid Mahjong claim");
+    }
+    const selected = [...claims].sort((a, b) => {
+      const priority = Number(b.type === "mahjong") - Number(a.type === "mahjong");
+      return priority || (a.seat - from + 4) % 4 - (b.seat - from + 4) % 4;
+    })[0];
+    if (!selected) {
+      this.lastDiscard = null;
+      this.turnStage = "draw";
+      return null;
+    }
+    return selected.type === "exposure"
+      ? this.claimExposure(selected.seat, selected.tileIds)
+      : this.declareMahjong(selected.seat, { fromDiscard: true, ...(selected.isBot ? { isBot: true } : {}) });
+  }
+
   discard(seat: number, tileId: number): AmericanTile {
-    if (this.phase !== "playing" || seat !== this.currentTurn) {
+    if (this.phase !== "playing" || this.turnStage !== "discard" || seat !== this.currentTurn) {
       throw new Error(`Seat ${seat} cannot discard out of turn`);
     }
     const actor = this.players[seat]!;
@@ -256,16 +320,22 @@ export class AmericanGame {
     actor.discards.push(tile);
     this.lastDiscard = { seat, tile };
     this.currentTurn = (seat + 1) % 4;
+    this.turnStage = "claims";
     return tile;
   }
 
   /** Check whether `seat` can declare Mahjong now (self-draw or on last discard). */
   winningHandsFor(seat: number, includeLastDiscard = false): HandSuggestion[] {
-    const p = this.players[seat]!;
-    const rack =
-      includeLastDiscard && this.lastDiscard && this.lastDiscard.seat !== seat
-        ? [...p.rack, this.lastDiscard.tile]
-        : p.rack;
+    const p = this.players[seat];
+    if (this.phase !== "playing" || !p || p.wonInPractice) return [];
+    let rack = p.rack;
+    if (includeLastDiscard) {
+      if (this.turnStage !== "claims" || !this.lastDiscard || this.lastDiscard.seat === seat
+          || isAmericanJoker(this.lastDiscard.tile)) return [];
+      rack = [...rack, this.lastDiscard.tile];
+    } else if (this.turnStage !== "discard" || seat !== this.currentTurn) {
+      return [];
+    }
     return rankSuggestedHands(rack, p.exposures, this.compiled, 5).filter((s) => s.isWin);
   }
 
@@ -317,6 +387,10 @@ export class AmericanGame {
 
     if (options.isBot && this.continueAfterBotWin) {
       p.wonInPractice = true;
+      if (fromDiscard) {
+        this.lastDiscard = null;
+        this.turnStage = "draw";
+      }
     } else {
       this.phase = "finished";
     }
@@ -326,7 +400,8 @@ export class AmericanGame {
   /** Real-time suggested hands helper for a player's current rack. */
   suggestHands(seat: number, limit = 6): HandSuggestion[] {
     const p = this.players[seat]!;
-    return rankSuggestedHands(p.rack, p.exposures, this.compiled, limit);
+    const rack = this.phase === "charleston" ? this.charleston.hands[seat]! : p.rack;
+    return rankSuggestedHands(rack, p.exposures, this.compiled, limit);
   }
 
   /** Host-toggleable opponent-exposure analysis helper. */

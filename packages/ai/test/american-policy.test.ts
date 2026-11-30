@@ -1,3 +1,4 @@
+import type { AmericanClaim } from "@openmahjong/engine";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,9 +20,9 @@ const practiceCardPath = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
   "..",
-  "web",
+  "engine",
   "src",
-  "education",
+  "american",
   "practice-card.json",
 );
 const practiceCard = (
@@ -229,9 +230,8 @@ describe("American Mahjong bot policy (#116)", () => {
     let turns = 0;
     while (game.phase === "playing" && turns++ < 160) {
       const seat = game.currentTurn;
-      const actor = game.players[seat]!;
       // Dealer starts with 14 tiles; subsequent turns draw to reach 14.
-      if (actor.rack.length + actor.exposures.reduce((n, e) => n + e.tiles.length, 0) < 14) {
+      if (game.turnStage === "draw") {
         const drawn = game.draw(seat);
         if (!drawn) break;
       }
@@ -258,22 +258,17 @@ describe("American Mahjong bot policy (#116)", () => {
       // Let other seats evaluate claim on last discard.
       const last = game.lastDiscard;
       if (!last || game.phase !== "playing") continue;
+      const claims: AmericanClaim[] = [];
       for (let offset = 1; offset <= 3; offset++) {
         const claimant = (last.seat + offset) % 4;
-        const claim = bots[claimant]!.chooseClaimAction(
-          viewFromGame(game, claimant),
-          last.tile,
-          last.seat,
-        );
-        if (claim.type === "mahjong") {
-          game.declareMahjong(claimant, { isBot: true, fromDiscard: true });
-          break;
-        }
-        if (claim.type === "claim") {
-          game.claimExposure(claimant, claim.tileIds);
-          break;
+        const claim = bots[claimant]!.chooseClaimAction(viewFromGame(game, claimant), last.tile, last.seat);
+        if (claim.type === "mahjong" && game.winningHandsFor(claimant, true).length) {
+          claims.push({ type: "mahjong", seat: claimant, isBot: true });
+        } else if (claim.type === "claim") {
+          claims.push({ type: "exposure", seat: claimant, tileIds: claim.tileIds });
         }
       }
+      game.resolveClaims(claims);
     }
 
     expect(turns).toBeGreaterThan(0);

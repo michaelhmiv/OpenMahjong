@@ -1,3 +1,4 @@
+import "./american-table.css";
 /**
  * Playable 152-tile American Mahjong table UI (#116).
  *
@@ -14,6 +15,7 @@ import {
   AmericanGame,
   isAmericanJoker,
   type AmericanCardDefinition,
+  type AmericanClaim,
   type AmericanTile,
 } from "@openmahjong/engine";
 import {
@@ -138,64 +140,70 @@ export function mountAmericanTable(
     return bots[Math.max(0, Math.min(2, seat - 1))]!;
   }
 
-  function ensureHumanDrawIfNeeded(): void {
-    if (game.phase !== "playing" || game.currentTurn !== 0) return;
-    const me = game.players[0]!;
-    const total = me.rack.length + me.exposures.reduce((n, e) => n + e.tiles.length, 0);
-    if (total < 14) {
-      const drawn = game.draw(0);
-      if (!drawn) {
-        statusMessage = "Wall exhausted — hand ended in a draw.";
-      } else {
-        statusMessage = `Drew ${tileLabel(drawn)}. Choose a tile to discard, swap a Joker, or declare Mahjong.`;
+  function resolveWindow(humanClaim?: AmericanClaim): void {
+    const discard = game.lastDiscard;
+    if (!discard) return;
+    const claims: AmericanClaim[] = humanClaim ? [humanClaim] : [];
+    for (let seat = 1; seat <= 3; seat++) {
+      if (seat === discard.seat) continue;
+      const choice = botForSeat(seat).chooseClaimAction(viewForSeat(game, seat), discard.tile, discard.seat);
+      if (choice.type === "mahjong" && game.winningHandsFor(seat, true).length) {
+        claims.push({ type: "mahjong", seat, isBot: true });
+      } else if (choice.type === "claim" && game.legalExposureClaims(seat).some(
+        (ids) => ids.length === choice.tileIds.length && ids.every((id) => choice.tileIds.includes(id)),
+      )) {
+        claims.push({ type: "exposure", seat, tileIds: choice.tileIds });
       }
+    }
+    const result = game.resolveClaims(claims);
+    if (result && "winner" in result) {
+      statusMessage = `${SEAT_LABELS[result.winner]} declared Mahjong (${result.hand.notation}).`;
+    } else if (result) {
+      statusMessage = `${SEAT_LABELS[game.currentTurn]} exposed ${result.tiles.length} tiles.`;
     }
   }
 
   function stepBotsUntilHumanTurn(): void {
     let guard = 0;
-    while (game.phase === "playing" && game.currentTurn !== 0 && guard++ < 60) {
+    while (game.phase === "playing" && guard++ < 100) {
+      if (game.turnStage === "claims") {
+        if (game.winningHandsFor(0, true).length || game.legalExposureClaims(0).length) {
+          statusMessage = `Choose whether to claim ${tileLabel(game.lastDiscard!.tile)}.`;
+          return;
+        }
+        resolveWindow();
+        continue;
+      }
       const seat = game.currentTurn;
-      const actor = game.players[seat]!;
-      const total = actor.rack.length + actor.exposures.reduce((n, e) => n + e.tiles.length, 0);
-      if (total < 14) {
+      if (game.turnStage === "draw") {
         const drawn = game.draw(seat);
         if (!drawn) {
           statusMessage = "Wall exhausted — hand ended in a draw.";
-          break;
+          return;
         }
+        if (seat === 0) statusMessage = `Drew ${tileLabel(drawn)}. Choose a tile to discard.`;
       }
+      if (seat === 0) return;
 
-      const bot = botForSeat(seat);
-      const decision = bot.chooseTurnAction(viewForSeat(game, seat));
-
-      if (decision.type === "mahjong") {
-        const res = game.declareMahjong(seat, { isBot: true, fromDiscard: false });
-        statusMessage = game.continueAfterBotWin
-          ? `${SEAT_LABELS[seat]} declared Mahjong (${res.hand.notation}) — practice continues.`
-          : `${SEAT_LABELS[seat]} won with ${res.hand.notation} (${res.baseValue} pts).`;
-        if (game.phase !== "playing") break;
-        const fallbackTile = actor.rack[actor.rack.length - 1];
-        if (fallbackTile) game.discard(seat, fallbackTile.id);
-      } else if (decision.type === "joker-swap") {
+      const actor = game.players[seat]!;
+      const decision = botForSeat(seat).chooseTurnAction(viewForSeat(game, seat));
+      if (decision.type === "joker-swap") {
         game.swapJoker(seat, decision.swap.targetSeat, decision.swap.exposureIndex);
-        const afterSwap = bot.chooseTurnAction(viewForSeat(game, seat));
-        if (afterSwap.type === "discard") {
-          game.discard(seat, afterSwap.tileId);
-        } else if (actor.rack[0]) {
-          game.discard(seat, actor.rack[0].id);
-        }
-      } else {
-        game.discard(seat, decision.tileId);
+        continue;
       }
-
-      const last = game.lastDiscard;
-      if (last && last.seat !== 0 && game.winningHandsFor(0, true).length > 0) {
-        statusMessage = `${SEAT_LABELS[last.seat]} discarded ${tileLabel(last.tile)} — you can call Mahjong!`;
-        break;
+      if (decision.type === "mahjong" && game.winningHandsFor(seat).length) {
+        const result = game.declareMahjong(seat, { isBot: true });
+        statusMessage = `${SEAT_LABELS[seat]} declared Mahjong (${result.hand.notation}).`;
+        if (game.phase !== "playing") return;
       }
+      game.discard(seat, decision.type === "discard" ? decision.tileId : actor.rack.at(-1)!.id);
     }
-    ensureHumanDrawIfNeeded();
+  }
+
+  function answerClaim(claim?: AmericanClaim): void {
+    resolveWindow(claim);
+    stepBotsUntilHumanTurn();
+    rerender();
   }
 
   function submitCharlestonHumanPass(): void {
@@ -225,7 +233,13 @@ export function mountAmericanTable(
       { tileIds: readonly number[]; blindCount: number },
     ];
 
-    game.charleston.submitPass(subs);
+    try {
+      game.charleston.submitPass(subs);
+    } catch (error) {
+      statusMessage = error instanceof Error ? error.message : "This pass is unavailable.";
+      rerender();
+      return;
+    }
     selectedIds.clear();
     if (game.charleston.phase === "complete") {
       game.finishCharleston();
@@ -435,21 +449,26 @@ export function mountAmericanTable(
           rerender();
         });
         actions.append(mjBtn);
-      } else if (discardWins.length > 0) {
-        const callBtn = el("button", "am-btn primary", `Call Mahjong on ${tileLabel(game.lastDiscard!.tile)}`);
-        callBtn.type = "button";
-        callBtn.addEventListener("click", () => {
-          const res = game.declareMahjong(0, { isBot: false, fromDiscard: true });
-          statusMessage = `Mahjong on discard! Won ${res.baseValue} pts (${res.hand.notation}).`;
-          rerender();
-        });
+      }
+      const exposures = game.legalExposureClaims(0);
+      if (discardWins.length || exposures.length) {
+        if (discardWins.length) {
+          const callBtn = el("button", "am-btn primary", `Call Mahjong on ${tileLabel(game.lastDiscard!.tile)}`);
+          callBtn.type = "button";
+          callBtn.addEventListener("click", () => answerClaim({ type: "mahjong", seat: 0 }));
+          actions.append(callBtn);
+        }
+        for (const tileIds of exposures) {
+          const selected = game.players[0]!.rack.filter((tile) => tileIds.includes(tile.id));
+          const claimBtn = el("button", "am-btn", `Expose ${selected.map(tileLabel).join(" ")}`);
+          claimBtn.type = "button";
+          claimBtn.addEventListener("click", () => answerClaim({ type: "exposure", seat: 0, tileIds }));
+          actions.append(claimBtn);
+        }
         const passBtn = el("button", "am-btn secondary", "Pass");
         passBtn.type = "button";
-        passBtn.addEventListener("click", () => {
-          stepBotsUntilHumanTurn();
-          rerender();
-        });
-        actions.append(callBtn, passBtn);
+        passBtn.addEventListener("click", () => answerClaim());
+        actions.append(passBtn);
       }
 
       const swaps = game.legalJokerSwaps(0);
@@ -494,7 +513,7 @@ export function mountAmericanTable(
             rerender();
           });
         }
-      } else if (game.phase === "playing" && game.currentTurn === 0) {
+      } else if (game.phase === "playing" && game.turnStage === "discard" && game.currentTurn === 0) {
         btn.addEventListener("click", () => {
           game.discard(0, tile.id);
           statusMessage = `Discarded ${tileLabel(tile)}.`;

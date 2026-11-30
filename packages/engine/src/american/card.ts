@@ -138,21 +138,35 @@ function groupToTileType(
  * correctness and 152-tile feasibility (respecting max 4 copies per standard
  * tile, 8 flowers, 8 jokers, and no jokers in singles/pairs).
  */
-export function validateCardDefinition(card: AmericanCardDefinition): {
+export function validateCardDefinition(input: unknown): {
   readonly valid: boolean;
   readonly errors: readonly string[];
 } {
   const errors: string[] = [];
-  if (!card || !Array.isArray(card.hands) || card.hands.length === 0) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    return { valid: false, errors: ["Card must be an object"] };
+  const card = input as AmericanCardDefinition;
+  if (typeof card.label !== "string" || card.label.length > 200 || !Array.isArray(card.sections)
+      || card.sections.length > 200 || !Array.isArray(card.hands)
+      || card.hands.length === 0 || card.hands.length > 200) {
     return { valid: false, errors: ["Card must contain at least one hand"] };
   }
   const seenIds = new Set<string>();
   for (const hand of card.hands) {
-    if (!hand.id || seenIds.has(hand.id)) {
-      errors.push(`Duplicate or empty hand id: ${hand.id}`);
+    if (!hand || typeof hand.id !== "string" || !hand.id || hand.id.length > 100 || seenIds.has(hand.id)) {
+      errors.push("Duplicate or invalid hand id");
       continue;
     }
     seenIds.add(hand.id);
+    if (!Array.isArray(hand.groups) || hand.groups.length > 14
+        || hand.groups.some((group: unknown) => !group || typeof group !== "object")
+        || !Number.isSafeInteger(hand.value) || hand.value < 0 || hand.value > 10000
+        || !Number.isInteger(hand.suitsUsed) || hand.suitsUsed < 0 || hand.suitsUsed > 3
+        || typeof hand.section !== "string" || typeof hand.notation !== "string"
+        || typeof hand.description !== "string") {
+      errors.push(`${hand.id}: invalid hand fields`);
+      continue;
+    }
     const total = hand.groups.reduce((sum: number, g: AmericanCardGroup) => sum + g.count, 0);
     if (total !== 14) {
       errors.push(`${hand.id}: expected 14 tiles, got ${total}`);
@@ -168,6 +182,7 @@ export function validateCardDefinition(card: AmericanCardDefinition): {
           continue;
         }
         const t = groupToTileType(g, [0, 1, 2]);
+        if (!Number.isInteger(t)) throw new Error("Invalid card group kind");
         const entry = perType.get(t) ?? { naturalNeeded: 0, jokerSlack: 0 };
         if (g.count >= 3) {
           entry.jokerSlack += g.count;
@@ -199,6 +214,8 @@ export function validateCardDefinition(card: AmericanCardDefinition): {
 
 /** Expand a card definition into concrete suit-assigned templates for fast matching. */
 export function compileCard(card: AmericanCardDefinition): CompiledHandVariant[] {
+  const validation = validateCardDefinition(card);
+  if (!validation.valid) throw new Error(validation.errors.join("; "));
   const compiled: CompiledHandVariant[] = [];
   for (const hand of card.hands) {
     const perms =
@@ -305,7 +322,7 @@ export function rankSuggestedHands(
       suitMap: variant.suitMap,
       tilesAway: res.tilesAway,
       jokersUsed: res.jokersUsed,
-      isWin: res.tilesAway === 0,
+      isWin: res.tilesAway === 0 && rack.length + exposures.reduce((sum, group) => sum + group.tiles.length, 0) === 14,
     };
     const prev = bestByHand.get(variant.hand.id);
     if (

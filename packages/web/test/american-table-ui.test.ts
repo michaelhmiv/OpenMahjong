@@ -9,8 +9,10 @@ import { mountAmericanTable } from "../src/american-table-ui.js";
 const practiceCardPath = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
+  "..",
+  "engine",
   "src",
-  "education",
+  "american",
   "practice-card.json",
 );
 const PRACTICE_CARD = (

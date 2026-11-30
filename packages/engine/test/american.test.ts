@@ -21,9 +21,9 @@ const practiceCardPath = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
   "..",
-  "web",
+  "engine",
   "src",
-  "education",
+  "american",
   "practice-card.json",
 );
 const PRACTICE_CARD: AmericanCardDefinition = (
@@ -219,7 +219,13 @@ describe("American Mahjong 152-tile engine & card tooling (#116)", () => {
     expect(game.players[0]!.rack.some((t) => t.id === 1003)).toBe(true);
     expect(game.players[1]!.exposures[0]!.tiles.every((t) => t.type === 1)).toBe(true);
 
-    // Practice continuation: bot (seat 2) declares Mahjong, game stays "playing"
+    // Advance the game to the bot's discard stage before installing its fixture.
+    for (const seat of [0, 1]) {
+      if (game.turnStage === "draw") game.draw(seat);
+      game.discard(seat, game.players[seat]!.rack[0]!.id);
+      game.resolveClaims([]);
+    }
+    game.draw(2);
     game.players[2]!.rack = [
       { id: 201, type: 1 }, { id: 202, type: 1 }, { id: 203, type: 1 },
       { id: 204, type: 3 }, { id: 205, type: 3 }, { id: 206, type: 3 },
@@ -231,6 +237,7 @@ describe("American Mahjong 152-tile engine & card tooling (#116)", () => {
     expect(win.jokerless).toBe(true);
     expect(game.phase).toBe("playing");
     expect(game.players[2]!.wonInPractice).toBe(true);
+    expect(() => game.declareMahjong(2, { isBot: true })).toThrow(/valid Mahjong/);
     expect(game.players.reduce((sum, p) => sum + p.score, 0)).toBe(0);
   });
 });

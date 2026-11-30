@@ -59,14 +59,6 @@ const NEXT_PHASE: Readonly<Record<CharlestonPhase, CharlestonPhase>> = {
 export class CharlestonSession {
   phase: CharlestonPhase = "first-right";
   readonly hands: [AmericanTile[], AmericanTile[], AmericanTile[], AmericanTile[]];
-  /** Tiles received on the immediately preceding pass, eligible for blind passing. */
-  private lastIncoming: [AmericanTile[], AmericanTile[], AmericanTile[], AmericanTile[]] = [
-    [],
-    [],
-    [],
-    [],
-  ];
-
   constructor(
     dealtHands: readonly [
       readonly AmericanTile[],
@@ -97,70 +89,37 @@ export class CharlestonSession {
       throw new Error(`Cannot submit Charleston pass in phase ${this.phase}`);
     }
     const allowBlind = BLIND_ALLOWED.has(this.phase);
-    const outgoing: [AmericanTile[], AmericanTile[], AmericanTile[], AmericanTile[]] = [
-      [],
-      [],
-      [],
-      [],
-    ];
-
-    for (let seat = 0; seat < 4; seat++) {
-      const sub = submissions[seat]!;
+    const chosen = submissions.map((sub, seat) => {
       const blind = sub.blindCount ?? 0;
-      if (!Number.isInteger(blind) || blind < 0 || blind > 3) {
-        throw new Error(`Seat ${seat}: invalid blindCount ${blind}`);
+      if (!Number.isInteger(blind) || blind < 0 || blind > 3 || (blind > 0 && !allowBlind)) {
+        throw new Error(`Seat ${seat}: invalid blind count in ${this.phase}`);
       }
-      if (blind > 0 && !allowBlind) {
-        throw new Error(`Seat ${seat}: blind pass not allowed in phase ${this.phase}`);
+      if (sub.tileIds.length + blind !== 3 || new Set(sub.tileIds).size !== sub.tileIds.length) {
+        throw new Error(`Seat ${seat}: pass must total three distinct tiles`);
       }
-      if (sub.tileIds.length + blind !== 3) {
-        throw new Error(`Seat ${seat}: pass must total exactly 3 tiles`);
-      }
-      const chosenIds = new Set(sub.tileIds);
-      if (chosenIds.size !== sub.tileIds.length) {
-        throw new Error(`Seat ${seat}: duplicate tile in pass`);
-      }
-
-      const hand = this.hands[seat]!;
-      const picked: AmericanTile[] = [];
-      for (const id of sub.tileIds) {
-        const tile = hand.find((t) => t.id === id);
-        if (!tile) throw new Error(`Seat ${seat}: pass tile ${id} not in rack`);
-        if (isAmericanJoker(tile)) {
-          throw new Error(`Seat ${seat}: Jokers cannot be passed in Charleston`);
-        }
-        picked.push(tile);
-      }
-
-      if (blind > 0) {
-        // Blind-passed tiles come from the previous pass's non-Joker incoming tiles.
-        const eligibleIncoming = this.lastIncoming[seat]!.filter(
-          (t) => !chosenIds.has(t.id) && !isAmericanJoker(t) && hand.some((h) => h.id === t.id),
-        );
-        if (eligibleIncoming.length < blind) {
-          throw new Error(`Seat ${seat}: insufficient eligible incoming tiles for blind pass`);
-        }
-        picked.push(...eligibleIncoming.slice(0, blind));
-      }
-
-      const removeIds = new Set(picked.map((t) => t.id));
-      this.hands[seat] = hand.filter((t) => !removeIds.has(t.id));
-      outgoing[seat] = picked;
+      return this.selectedTiles(seat, sub.tileIds);
+    });
+    if (chosen.every((tiles) => tiles.length === 0)) {
+      throw new Error("One player must supply a rack tile to start a blind pass");
     }
-
-    const incoming: [AmericanTile[], AmericanTile[], AmericanTile[], AmericanTile[]] = [
-      [],
-      [],
-      [],
-      [],
-    ];
-    for (let seat = 0; seat < 4; seat++) {
-      const dest = (seat + offset) % 4;
-      this.hands[dest]!.push(...outgoing[seat]!);
-      this.hands[dest]!.sort((a, b) => a.type - b.type || a.id - b.id);
-      incoming[dest] = [...outgoing[seat]!];
-    }
-    this.lastIncoming = incoming;
+    // An outgoing slot after the explicitly selected tiles is supplied by
+    // the corresponding, still-unseen slot from this pass's upstream seat.
+    const outgoingTile = (seat: number, position: number): AmericanTile => {
+      const own = chosen[seat]!;
+      if (position < own.length) return own[position]!;
+      return outgoingTile((seat + 4 - offset) % 4, position - own.length);
+    };
+    const nextHands = this.hands.map((hand, seat) => {
+      const sent = new Set(chosen[seat]!.map((tile) => tile.id));
+      const blind = 3 - chosen[seat]!.length;
+      const upstream = (seat + 4 - offset) % 4;
+      const incoming: AmericanTile[] = [];
+      for (let position = blind; position < 3; position++) {
+        incoming.push(outgoingTile(upstream, position));
+      }
+      return [...hand.filter((tile) => !sent.has(tile.id)), ...incoming];
+    });
+    this.replaceHands(nextHands);
     this.phase = NEXT_PHASE[this.phase];
     return this.phase;
   }
@@ -173,6 +132,8 @@ export class CharlestonSession {
     if (this.phase !== "stop-vote") {
       throw new Error(`Cannot submit stop vote in phase ${this.phase}`);
     }
+    if (continueVotes.length !== 4 || continueVotes.some((vote) => typeof vote !== "boolean"))
+      throw new Error("Four Charleston votes are required");
     const allContinue = continueVotes.every(Boolean);
     this.phase = allContinue ? "second-left" : "courtesy-pass";
     return this.phase;
@@ -193,37 +154,36 @@ export class CharlestonSession {
     if (this.phase !== "courtesy-pass") {
       throw new Error(`Cannot submit courtesy pass in phase ${this.phase}`);
     }
-    const pairs: readonly [number, number][] = [
-      [0, 2],
-      [1, 3],
-    ];
-    for (const [seatA, seatB] of pairs) {
-      const count = Math.min(3, offers[seatA]!.length, offers[seatB]!.length);
-      if (count === 0) continue;
-      const takeFrom = (seat: number, ids: readonly number[]): AmericanTile[] => {
-        const subset = ids.slice(0, count);
-        const set = new Set(subset);
-        if (set.size !== count) throw new Error(`Seat ${seat}: duplicate courtesy tile`);
-        const tiles: AmericanTile[] = [];
-        for (const id of subset) {
-          const tile = this.hands[seat]!.find((t) => t.id === id);
-          if (!tile) throw new Error(`Seat ${seat}: courtesy tile ${id} not in rack`);
-          if (isAmericanJoker(tile)) {
-            throw new Error(`Seat ${seat}: Jokers cannot be passed in courtesy pass`);
-          }
-          tiles.push(tile);
-        }
-        this.hands[seat] = this.hands[seat]!.filter((t) => !set.has(t.id));
-        return tiles;
-      };
-      const fromA = takeFrom(seatA, offers[seatA]!);
-      const fromB = takeFrom(seatB, offers[seatB]!);
-      this.hands[seatA]!.push(...fromB);
-      this.hands[seatB]!.push(...fromA);
-      this.hands[seatA]!.sort((a, b) => a.type - b.type || a.id - b.id);
-      this.hands[seatB]!.sort((a, b) => a.type - b.type || a.id - b.id);
-    }
+    const selected = offers.map((ids, seat) => {
+      if (ids.length > 3 || new Set(ids).size !== ids.length) {
+        throw new Error(`Seat ${seat}: invalid courtesy offer`);
+      }
+      return this.selectedTiles(seat, ids);
+    });
+    const nextHands = this.hands.map((hand, seat) => {
+      const own = selected[seat]!;
+      const across = selected[(seat + 2) % 4]!;
+      const count = Math.min(own.length, across.length);
+      const send = new Set(own.slice(0, count).map((tile) => tile.id));
+      return [...hand.filter((tile) => !send.has(tile.id)), ...across.slice(0, count)];
+    });
+    this.replaceHands(nextHands);
     this.phase = "complete";
     return this.phase;
   }
+  private selectedTiles(seat: number, ids: readonly number[]): AmericanTile[] {
+    return ids.map((id) => {
+      const tile = this.hands[seat]!.find((candidate) => candidate.id === id);
+      if (!tile) throw new Error(`Seat ${seat}: pass tile ${id} not in rack`);
+      if (isAmericanJoker(tile)) throw new Error("Jokers cannot be passed in Charleston");
+      return tile;
+    });
+  }
+
+  private replaceHands(next: readonly AmericanTile[][]): void {
+    for (let seat = 0; seat < 4; seat++) {
+      this.hands[seat] = next[seat]!.sort((a, b) => a.type - b.type || a.id - b.id);
+    }
+  }
+
 }
