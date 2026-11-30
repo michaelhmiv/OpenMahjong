@@ -40,7 +40,7 @@ describe.skipIf(!connectionString)(
     it("migrates a clean schema and separates historical Riichi and new variant statistics", async () => {
       const { pool, store } = await isolated();
       const applied = await runMigrations(pool);
-      expect(applied).toHaveLength(10);
+      expect(applied).toEqual((await readdir(defaultMigrationsDir())).filter((file) => file.endsWith(".sql")).sort());
       expect(await runMigrations(pool)).toEqual([]);
       const user = await store.upsertUser({
         googleSub: "synthetic-pg",
@@ -150,7 +150,10 @@ describe.skipIf(!connectionString)(
         runMigrations(pool),
         runMigrations(pool),
       ]);
-      expect(results.map((r) => r.length).sort()).toEqual([0, 5]);
+      const remaining = (await readdir(defaultMigrationsDir()))
+        .filter((file) => file.endsWith(".sql") && !/^00[1-5]_/.test(file)).sort();
+      expect(results.map((r) => r.length).sort((a, b) => a - b)).toEqual([0, remaining.length]);
+      expect(results.flat()).toEqual(remaining);
       const record = await store.getGame(user.id, id);
       expect(record!.score).toBe(30000);
       expect(record!.stats.winPoints).toBe(5200);

@@ -1,3 +1,4 @@
+import { DEFAULT_BOT_DIFFICULTY } from "@openmahjong/ai";
 import {
   VariantGame,
   assertVariantAction,
@@ -93,6 +94,7 @@ export class VariantRunner {
     this.advance();
   }
   serialize(): VariantReplay {
+    const driver = this.options.aiDriver;
     return {
       v: 3,
       engineVersion: 3,
@@ -104,6 +106,9 @@ export class VariantRunner {
       humanSeat: this.humanSeat,
       id: this.id,
       decisions: [...this.decisions],
+      ...(driver instanceof VariantAiDriver && driver.difficulty !== DEFAULT_BOT_DIFFICULTY
+        ? { botDifficulty: driver.difficulty }
+        : {}),
     };
   }
   static restore(
@@ -117,7 +122,7 @@ export class VariantRunner {
         length: saved.length,
         humanSeat: saved.humanSeat,
         ...(saved.id ? { id: saved.id } : {}),
-        aiDriver,
+        aiDriver: saved.botDifficulty && aiDriver instanceof VariantAiDriver ? new VariantAiDriver(saved.botDifficulty) : aiDriver,
       });
     runner.next = runner.iterator.next();
     for (const action of saved.decisions) {
