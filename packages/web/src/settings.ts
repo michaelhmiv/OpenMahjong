@@ -9,6 +9,7 @@ import type { GameLength } from "@openmahjong/engine";
 import type { GameRecord } from "./api.js";
 import type { SavedGame } from "./runner.js";
 import { parseSavedGame } from "./replay.js";
+import { DEFAULT_VOICE_VERBOSITY, type VoiceVerbosity } from "./voice.js";
 
 export type MotionName = "standard" | "reduced";
 
@@ -23,6 +24,8 @@ export interface Settings {
    *  during CPU games. A pre-game choice on the landing, the same
    *  switch in Settings and in the in-game menu — one setting. */
   guided: boolean;
+  /** Spoken voice announcement verbosity toggles (#118). */
+  voice?: VoiceVerbosity;
 }
 
 const SETTINGS_KEY = "openmahjong.settings.v1";
@@ -61,16 +64,34 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+function parseVoiceVerbosity(raw: unknown): VoiceVerbosity | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const v = raw as Partial<VoiceVerbosity>;
+  const parsed: VoiceVerbosity = {
+    enabled: typeof v.enabled === "boolean" ? v.enabled : DEFAULT_VOICE_VERBOSITY.enabled,
+    player: typeof v.player === "boolean" ? v.player : DEFAULT_VOICE_VERBOSITY.player,
+    opponents: typeof v.opponents === "boolean" ? v.opponents : DEFAULT_VOICE_VERBOSITY.opponents,
+    bots: typeof v.bots === "boolean" ? v.bots : DEFAULT_VOICE_VERBOSITY.bots,
+  };
+  if (typeof v.rate === "number" && Number.isFinite(v.rate) && v.rate >= 0.75 && v.rate <= 1.5) {
+    parsed.rate = v.rate;
+  }
+  return parsed;
+}
+
 export function loadSettings(): Settings {
   const saved = readJson<Partial<Settings>>(SETTINGS_KEY);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return { ...DEFAULT_SETTINGS };
-  return {
+  const result: Settings = {
     sound: typeof saved.sound === "boolean" ? saved.sound : DEFAULT_SETTINGS.sound,
     motion: saved.motion === "reduced" || saved.motion === "standard" ? saved.motion : DEFAULT_SETTINGS.motion,
     largeTiles: typeof saved.largeTiles === "boolean" ? saved.largeTiles : DEFAULT_SETTINGS.largeTiles,
     lastLength: saved.lastLength === "east" || saved.lastLength === "south" ? saved.lastLength : DEFAULT_SETTINGS.lastLength,
     guided: typeof saved.guided === "boolean" ? saved.guided : DEFAULT_SETTINGS.guided,
   };
+  const voice = parseVoiceVerbosity(saved.voice);
+  if (voice) result.voice = voice;
+  return result;
 }
 
 export function saveSettings(settings: Settings): void {

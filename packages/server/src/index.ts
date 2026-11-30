@@ -14,6 +14,7 @@ import {
   appleAudience,
   googleAudienceClientIds,
   googleRedirectUri,
+  livekitMediaConfig,
   loadConfig,
 } from "./config.js";
 import { createGoogleClient } from "./google.js";
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
       // custom and friendly switches beside it.
       ranked: process.env.ONLINE_RANKED !== "off",
     });
-    online = new OnlineHttp(tables);
+    online = new OnlineHttp(tables, livekitMediaConfig(config));
     if (process.env.ONLINE_METRICS === "on") {
       const delivery = online;
       let measuring = false;
