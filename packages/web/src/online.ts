@@ -39,6 +39,7 @@ import { mountBoardReview } from "./board-review-ui.js";
 import { buildAnalyze, type AnalyzeData } from "./analyze.js";
 import { mountAnalyze } from "./analyze-ui.js";
 import { pluralS, t, tx } from "./i18n/index.js";
+import { availableViewportHeight } from "./viewport.js";
 import "./online.css";
 
 type Action = TurnAction | CallAction;
@@ -298,7 +299,7 @@ export async function onlineApp(root: HTMLElement) {
   function fit() {
     stage.style.width = "390px";
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vh = availableViewportHeight(root);
     let s = vw / 390;
     let stageH = vh / s;
     if (stageH < 844) {

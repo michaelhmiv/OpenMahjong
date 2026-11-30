@@ -11,24 +11,20 @@ import XCTest
 /// shipped bundle offline:
 ///
 ///   launch → Play screen renders → start a CPU game → game table
-///   renders and settles → relaunch to the Play root → open the
-///   Learn tab → return to Play.
+///   renders and settles → leave the table through the pause menu
+///   (Menu → "Quit to home") → open the Learn tab → return to Play.
 ///
-/// The return from the table is a cold relaunch, not the pause
-/// menu's "Quit to home" — a measured shell finding, recorded here
-/// so nobody re-adds the Menu tap blindly: the table header renders
-/// UNDER the iOS status bar in the packaged shell (the Menu
-/// button's AX frame is {{12, 0}, {46, 46}}, overlapping the status
-/// bar row in captures), and XCUITest-synthesized touches in that
-/// band are delivered to the system, not the webview. CI run
-/// 44843947635 tapped the button's center (35, 23) and run
-/// 44846211221 tapped low in its frame (35, 41.4) on a settled
-/// game; neither opened the pause overlay, and the failure
-/// hierarchies show no overlay. Every tap below the header band
-/// (Play CTA at (201, 537), the tab bar) works. The relaunch leg
-/// is a real user path — the in-progress game persists (loadGame),
-/// so the Play root returns with its Continue offer — and the
-/// brief's journey (Play → CPU game → Learn → Play) is unchanged.
+/// The table exit goes through the real UI path. It did not always:
+/// before the step-2.5 safe-area fix the table header rendered
+/// UNDER the iOS status bar (the Menu button's AX frame was
+/// {{12, 0}, {46, 46}}), XCUITest touches in that band went to the
+/// system instead of the webview, and this journey returned via
+/// cold relaunch. The fix (env() safe-area insets on #app in
+/// styles.css, consumed by the stage fit via src/viewport.ts)
+/// moves the whole stage below the status bar, so the test now
+/// asserts the Menu button's frame starts clear of the status-bar
+/// band before tapping it — if the overlap ever regresses, the
+/// failure names the frame instead of a mysteriously dead tap.
 ///
 /// Assertions are made against the WKWebView accessibility tree (the
 /// same surface VoiceOver users get), not just screenshots: each step
@@ -103,17 +99,30 @@ final class OpenMahjongSmokeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2.0)
         attachScreenshot("02-table")
 
-        // Step 3 — cold relaunch returns to the Play root, with the
-        // in-progress game persisted (its Continue offer replaces
-        // the fresh-state motif row; the wordmark, segs, and Play
-        // button the Play assertions check render in both states).
-        // The pause-menu exit is not used: the table header renders
-        // under the status bar and its buttons are unreachable to
-        // synthesized touches (see the class comment).
-        app.terminate()
-        app.launch()
-        assertPlayRendered(step: "relaunch from the table")
-        attachScreenshot("03-play-after-relaunch")
+        // Step 3 — leave the table through the real UI path: the
+        // header Menu button (clear of the status bar since the
+        // step-2.5 safe-area fix — asserted on its frame, not
+        // assumed) opens the pause overlay, and its "Quit to home"
+        // returns to the Play root. The game was settled above
+        // (Wall 69 + cushion), so no playback re-render can wipe
+        // the overlay the way the pre-settle failures did. The
+        // in-progress game persists (loadGame), so the Play root
+        // returns with its Continue offer; the wordmark, segs, and
+        // Play button the Play assertions check render in both
+        // states.
+        let menuButton = buttons(withExactLabel: "Menu").firstMatch
+        XCTAssertGreaterThan(
+            menuButton.frame.minY, 20,
+            "Table header Menu button renders under the status bar again (frame \(menuButton.frame))"
+        )
+        tapHittable(buttons(withExactLabel: "Menu"), "table header Menu button")
+        XCTAssertTrue(
+            waitForText("Paused", timeout: 30),
+            "Pause overlay never opened from the table Menu button"
+        )
+        tapHittable(buttons(withExactLabel: "Quit to home"), "pause menu Quit to home button")
+        assertPlayRendered(step: "quit to home from the table")
+        attachScreenshot("03-play-after-quit")
 
         // Step 4 — the Learn tab renders its lessons index.
         tapHittable(buttons(withExactLabel: "Learn"), "bottom-nav Learn tab")

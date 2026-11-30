@@ -59,7 +59,14 @@ body {
 button { font-family: inherit; cursor: pointer; }
 button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--state); outline-offset: 2px; }
 
-#app { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+/* Safe area (iOS step 2.5): with viewport-fit=cover the webview
+   runs under the iOS status bar and home indicator; the env()
+   insets pad #app so the stage — centred in the remaining content
+   box, and sized by fit() in app.ts / online.ts to the same inset
+   height (src/viewport.ts) — never renders under either band.
+   Desktop browsers report 0 insets, so this padding is 0px and
+   the live web layout is byte-for-byte the pre-fix layout there. */
+#app { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 
 /* The stage is the approved 390x844 composition, scaled to the viewport
    (brief section 8: responsive scale-up — 390px portrait is the floor
