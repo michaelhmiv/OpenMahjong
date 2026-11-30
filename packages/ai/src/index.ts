@@ -42,3 +42,4 @@ export {
 } from "./analysis.js";
 export { dangerOf, visibleCounts, riichiThreats } from "./danger.js";
 export * from "./variant-policy.js";
+export * from "./american-policy.js";
