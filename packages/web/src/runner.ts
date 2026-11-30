@@ -39,7 +39,7 @@ import { AiDriver, HumanDriver, PENDING, type SeatDriver } from "./drivers.js";
 import type { ChiHint } from "./model.js";
 import { newGameId } from "./records.js";
 import { DEFAULT_RULESET } from "@openmahjong/engine";
-import { AI_POLICY_VERSION } from "@openmahjong/ai";
+import { AI_POLICY_VERSION, DEFAULT_BOT_DIFFICULTY } from "@openmahjong/ai";
 import { REPLAY_ENGINE_VERSION, validateDecision, validateSavedGame, type MomentRecord, type SavedGame } from "./replay.js";
 export type { SavedGame } from "./replay.js";
 export type { MomentRecord } from "./replay.js";
@@ -302,7 +302,9 @@ export class GameRunner {
       ruleset: { id: DEFAULT_RULESET.id, version: DEFAULT_RULESET.version },
       aiVersion: AI_POLICY_VERSION, ...base,
       ...(this.moments.length > 0 ? { moments: [...this.moments] } : {}),
-      ...(this.aiDriver instanceof AiDriver ? { botDifficulty: this.aiDriver.difficulty } : {}),
+      ...(this.aiDriver instanceof AiDriver && this.aiDriver.difficulty !== DEFAULT_BOT_DIFFICULTY
+        ? { botDifficulty: this.aiDriver.difficulty }
+        : {}),
     };
   }
 
