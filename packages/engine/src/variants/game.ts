@@ -26,6 +26,9 @@ import type {
 import { createTaiwaneseAdapter } from "./taiwanese.js";
 import { MCR } from "./mcr.js";
 import { HONG_KONG } from "./hong-kong.js";
+import { BRITISH } from "./british.js";
+import { PANAMA, PANAMA_CHARLESTON_STEPS, exchangePanamaPass } from "./panama.js";
+import { FILIPINO } from "./filipino.js";
 
 export function variantAdapter(id: string, version = 1): VariantAdapter {
   if (version !== 1) throw new Error("Unsupported variant profile version");
@@ -33,6 +36,9 @@ export function variantAdapter(id: string, version = 1): VariantAdapter {
   if (id === "mcr" || id === "openmahjong-mcr-2006") return MCR;
   if (id === "taiwanese" || id === "openmahjong-taiwanese-every-flower")
     return createTaiwaneseAdapter();
+  if (id === "british" || id === "openmahjong-british-classical") return BRITISH;
+  if (id === "panama" || id === "openmahjong-panama") return PANAMA;
+  if (id === "filipino" || id === "openmahjong-filipino-16") return FILIPINO;
   throw new Error("Unsupported variant profile");
 }
 export type VariantRequest =
@@ -203,6 +209,9 @@ export class VariantGame implements VariantPublicState {
     );
     return result.eligible ? result : null;
   }
+  private isBonusTile(tile: Tile): boolean {
+    return this.adapter.isBonusTile?.(tile.type) ?? tile.type >= 34;
+  }
   private draw(seat: number, replacement: boolean): Tile | null {
     this.adapter.onDraw?.(this, seat, replacement);
     const p = this.players[seat]!;
@@ -219,7 +228,7 @@ export class VariantGame implements VariantPublicState {
         rinshan: replacement,
         wallRemaining: this.wallRemaining,
       });
-      if (tile.type < 34) {
+      if (!this.isBonusTile(tile)) {
         p.draws++;
         this.lastFrontDraw = replacement ? undefined : tile.id;
         this.lastDrawKind = drawKind;
@@ -309,10 +318,10 @@ export class VariantGame implements VariantPublicState {
     });
     if (a.initialFlowerPasses) {
       // A replacement flower waits for the next dealer-ordered pass.
-      while (this.players.some((p) => p.tiles.some((t) => t.type >= 34)))
+      while (this.players.some((p) => p.tiles.some((t) => this.isBonusTile(t))))
         for (let r = 0; r < 4; r++) {
           const p = this.players[(this.dealer + r) % 4]!;
-          for (const flower of [...p.tiles].filter((t) => t.type >= 34)) {
+          for (const flower of [...p.tiles].filter((t) => this.isBonusTile(t))) {
             this.remove(p.seat, flower.id);
             p.flowers.push(flower);
             this.emit("flower", {
@@ -335,7 +344,7 @@ export class VariantGame implements VariantPublicState {
     }
     for (let r = 0; r < 4; r++) {
       const p = this.players[(this.dealer + r) % 4]!;
-      for (const flower of [...p.tiles].filter((t) => t.type >= 34)) {
+      for (const flower of [...p.tiles].filter((t) => this.isBonusTile(t))) {
         this.remove(p.seat, flower.id);
         p.flowers.push(flower);
         this.emit("flower", {
@@ -445,6 +454,23 @@ export class VariantGame implements VariantPublicState {
     const gain = payments.reduce((n, p) => n + p.amount, 0);
     this.players[seat]!.score += gain;
     this.emit("score", { seat, delta: gain, score: this.players[seat]!.score });
+    const loserScore = this.adapter.loserScore;
+    const otherTransfers: { from: number; to: number; amount: number }[] = [];
+    if (loserScore) {
+      const others = this.players.filter((player) => player.seat !== seat).map((player) => ({
+        player,
+        value: loserScore(player, 27 + ((player.seat - this.dealer + 4) % 4), this.roundWind),
+      }));
+      for (const low of others) for (const high of others) {
+        if (low.value >= high.value) continue;
+        const amount = (high.value - low.value) * (low.player.seat === this.dealer || high.player.seat === this.dealer ? 2 : 1);
+        low.player.score -= amount;
+        high.player.score += amount;
+        otherTransfers.push({ from: low.player.seat, to: high.player.seat, amount });
+        this.emit("score", { seat: low.player.seat, delta: -amount, score: low.player.score });
+        this.emit("score", { seat: high.player.seat, delta: amount, score: high.player.score });
+      }
+    }
     this.emit("win", {
       seat,
       winType: selfDraw ? "tsumo" : "ron",
@@ -461,6 +487,7 @@ export class VariantGame implements VariantPublicState {
       variant: this.adapter.variant,
       patterns: score.patterns,
       qualifyingUnits: score.qualifyingUnits,
+      ...(otherTransfers.length ? { otherTransfers } : {}),
     });
   }
   private *rob(
@@ -520,20 +547,52 @@ export class VariantGame implements VariantPublicState {
     }
     return null;
   }
+  private *panamaCharleston(): Generator<VariantRequest, void, TurnAction | CallAction> {
+    for (const direction of PANAMA_CHARLESTON_STEPS) {
+      const choices: number[][] = [[], [], [], []];
+      for (let offset = 0; offset < 4; offset++) {
+        const seat = (this.dealer + offset) % 4;
+        this.currentTurn = seat;
+        const chosen = choices[seat]!;
+        while (chosen.length < 3) {
+          const original = this.adapter.publicView(this, seat);
+          const hand = original.hand.filter((tile) => !chosen.includes(tile.id));
+          const request: VariantRequest = {
+            kind: "turn",
+            view: { ...original, hand, legalDiscardIds: hand.map((tile) => tile.id) },
+            context: {
+              ...this.adapter.turnContext(this, seat, null, false, false),
+              charleston: { direction, remaining: 3 - chosen.length },
+            },
+          };
+          const action = yield request;
+          assertVariantAction(request, action);
+          if (action.type !== "discard") throw new Error("Select a tile to pass");
+          chosen.push(action.tileId);
+        }
+      }
+      const hands = exchangePanamaPass(this.players.map((p) => p.tiles), choices, direction);
+      for (const p of this.players) {
+        p.tiles = hands[p.seat]!;
+        this.emit("deal", { seat: p.seat, tiles: p.tiles.map((tile) => tile.id) });
+      }
+    }
+    this.currentTurn = this.dealer;
+  }
+
   private *hand(): Generator<
     VariantRequest,
     number | null,
     TurnAction | CallAction
   > {
     if (!this.prepareHand()) return null;
+    if (this.adapter.variant === "panama") yield* this.panamaCharleston();
     const dealer = this.players[this.dealer]!;
-    const first =
-      this.dealerFirstTile!.type < 34
-        ? this.dealerFirstTile!
-        : dealer.tiles.at(-1)!;
+    const first = dealer.tiles.find((tile) => tile.id === this.dealerFirstTile!.id)
+      ?? dealer.tiles.at(-1)!;
     dealer.draws = 1;
     this.lastDrawKind = "ordinary";
-    this.lastFrontDraw = this.dealerFirstTile!.type < 34 ? first.id : undefined;
+    this.lastFrontDraw = first.id === this.dealerFirstTile!.id ? first.id : undefined;
     let seat = this.dealer,
       drawn: Tile | null = first,
       replacement = false;

@@ -64,7 +64,7 @@ export function uuid(value: unknown): string {
 export function formatOf(b: Record<string, unknown>): Format {
   if (
     typeof b.variant !== "string" ||
-    !["riichi", "hong-kong", "mcr", "taiwanese"].includes(b.variant) ||
+    !["riichi", "hong-kong", "mcr", "taiwanese", "british", "panama", "filipino"].includes(b.variant) ||
     typeof b.length !== "string" ||
     !["east", "south", "full"].includes(b.length) ||
     (b.variant === "riichi" && b.length === "full") ||
@@ -555,6 +555,7 @@ export class OnlineTables {
           ? (j.reserves[seat.seat] ?? preset.reserve)
           : null,
       handResult: j.handResult ?? null,
+      ...(engine.charleston ? { charleston: engine.charleston } : {}),
     };
   }
 

@@ -10,7 +10,7 @@ import type {
 import type { Meld } from "../scoring.js";
 import type { Tile } from "../tiles.js";
 
-export type VariantId = "hong-kong" | "mcr" | "taiwanese";
+export type VariantId = "hong-kong" | "mcr" | "taiwanese" | "british" | "panama" | "filipino";
 export type VariantLength = "east" | "south" | "full";
 export interface VariantPattern {
   readonly id: string;
@@ -82,6 +82,8 @@ export interface VariantAdapter {
   readonly reserve: number;
   readonly concealedQuadsFaceDown: boolean;
   readonly initialFlowerPasses?: boolean;
+  isBonusTile?(type: number): boolean;
+  loserScore?(seat: VariantSeatState, seatWind: number, roundWind: number): number;
   replacementBonus(kind: "ordinary" | "quad" | "flower"): boolean;
   onHandStart?(): void;
   onDraw?(state: VariantPublicState, seat: number, replacement: boolean): void;
