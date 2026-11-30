@@ -185,7 +185,8 @@ export class OnlineTables {
     const open = await this.db
       .query(`SELECT r.id,r.variant,r.length,r.pace,(SELECT p.name FROM online_players p WHERE p.id=r.host) AS host,count(s.seat)::int occupied,
       count(s.seat) FILTER (WHERE s.player IS NULL)::int bots FROM online_rooms r JOIN online_seats s ON s.room=r.id
-      WHERE r.state='waiting' AND r.origin='custom' AND r.listed GROUP BY r.id HAVING count(*)<4 ORDER BY r.created_at LIMIT 100`);
+      WHERE r.state='waiting' AND r.origin='custom' AND r.listed AND r.variant<>'american'
+      GROUP BY r.id HAVING count(*)<4 ORDER BY r.created_at LIMIT 100`);
     return { games: mine.rows, open: open.rows, enabled: this.enabled };
   }
 
@@ -319,7 +320,8 @@ export class OnlineTables {
     const room = await lockRoom(db, row.id);
     if (
       room.origin !== "custom" ||
-      (!room.listed && invite !== room.invite) ||
+      ((!room.listed || room.variant === "american") &&
+        (typeof invite !== "string" || invite !== room.invite)) ||
       room.state !== "waiting"
     )
       return fail("Room unavailable", 404);
@@ -458,6 +460,8 @@ export class OnlineTables {
           "DELETE FROM online_seats WHERE room=$1 AND seat=$2 AND player IS NULL",
           [id, Number.isInteger(index) ? index : -1],
         );
+      else if (kind === "list" && room.variant === "american")
+        return fail("American tables require an invitation", 409);
       else if (kind === "list" || kind === "unlist")
         await db.query("UPDATE online_rooms SET listed=$2 WHERE id=$1", [
           id,

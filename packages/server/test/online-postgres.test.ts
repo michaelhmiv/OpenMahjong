@@ -95,6 +95,11 @@ describe.skipIf(!url)("online ownership and recovery in PostgreSQL", () => {
     const owner = await player(true);
     const room = await t.transaction((d) => t.create(d, owner,
       { variant: "american", pace: "correspondence", length: "east" }, "custom"));
+    const guest = await player();
+    const { invite } = await view(owner, room.id);
+    await expect(act(owner, room.id, "list")).rejects.toThrow("American tables require an invitation");
+    await join(guest, invite!);
+    await act(guest, room.id, "leave");
     for (let seat = 0; seat < 3; seat++) await act(owner, room.id, "bot");
     await act(owner, room.id, "start");
     const american = (await view(owner, room.id)).american!;
