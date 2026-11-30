@@ -18,3 +18,6 @@ export * from "./variants/record.js";
 export * from "./variants/mcr.js";
 
 export * from "./variants/taiwanese.js";
+export * from "./variants/british.js";
+export * from "./variants/panama.js";
+export * from "./variants/filipino.js";

@@ -26,6 +26,9 @@ import type {
 import { createTaiwaneseAdapter } from "./taiwanese.js";
 import { MCR } from "./mcr.js";
 import { HONG_KONG } from "./hong-kong.js";
+import { BRITISH } from "./british.js";
+import { PANAMA } from "./panama.js";
+import { FILIPINO } from "./filipino.js";
 
 export function variantAdapter(id: string, version = 1): VariantAdapter {
   if (version !== 1) throw new Error("Unsupported variant profile version");
@@ -33,6 +36,9 @@ export function variantAdapter(id: string, version = 1): VariantAdapter {
   if (id === "mcr" || id === "openmahjong-mcr-2006") return MCR;
   if (id === "taiwanese" || id === "openmahjong-taiwanese-every-flower")
     return createTaiwaneseAdapter();
+  if (id === "british" || id === "openmahjong-british-classical") return BRITISH;
+  if (id === "panama" || id === "openmahjong-panama") return PANAMA;
+  if (id === "filipino" || id === "openmahjong-filipino-16") return FILIPINO;
   throw new Error("Unsupported variant profile");
 }
 export type VariantRequest =

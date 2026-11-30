@@ -10,7 +10,7 @@ import type {
 import type { Meld } from "../scoring.js";
 import type { Tile } from "../tiles.js";
 
-export type VariantId = "hong-kong" | "mcr" | "taiwanese";
+export type VariantId = "hong-kong" | "mcr" | "taiwanese" | "british" | "panama" | "filipino";
 export type VariantLength = "east" | "south" | "full";
 export interface VariantPattern {
   readonly id: string;
