@@ -1094,20 +1094,18 @@ export async function onlineApp(root: HTMLElement) {
       mountRoomInviteCard(qr, { origin: location.origin, pathname: location.pathname, inviteCode: s.invite, qrSize: 144 });
       inv.append(qr);
       content.append(inv);
-      if (s.variant !== "american") {
-        const toggle = el("div", "", "mp-toggle");
-        toggle.style.paddingTop = "14px";
-        const fill = el("input");
-        fill.type = "checkbox";
-        fill.checked = s.listed;
-        fill.onchange = () => void action(s.listed ? "unlist" : "list");
-        const sw = el("label", "", "switch");
-        sw.append(fill, el("span", "", "tr"));
-        const labEl = el("span", tx("online.waiting.offer-seats", "Offer seats in Friendly"), "lab");
-        labEl.style.fontSize = "13.5px";
-        toggle.append(labEl, sw);
-        content.append(toggle);
-      }
+      const toggle = el("div", "", "mp-toggle");
+      toggle.style.paddingTop = "14px";
+      const fill = el("input");
+      fill.type = "checkbox";
+      fill.checked = s.listed;
+      fill.onchange = () => void action(s.listed ? "unlist" : "list");
+      const sw = el("label", "", "switch");
+      sw.append(fill, el("span", "", "tr"));
+      const labEl = el("span", tx("online.waiting.offer-seats", "Offer seats in Friendly"), "lab");
+      labEl.style.fontSize = "13.5px";
+      toggle.append(labEl, sw);
+      if (s.variant !== "american") content.append(toggle);
     }
     if (kind === "queue")
       content.append(
