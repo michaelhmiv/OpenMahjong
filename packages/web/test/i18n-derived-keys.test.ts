@@ -13,9 +13,7 @@ import {
   PRACTICE_CARD_HANDS,
   PRACTICE_CARD_SECTIONS,
 } from "../src/education/practice-card.js";
-import cardData from "../src/education/practice-card.json" with {
-  type: "json",
-};
+import { OPEN_PRACTICE_CARD_DATA as cardData } from "@openmahjong/engine";
 import { mcrPatternGuide } from "../src/education/mcr-guide.js";
 import { CURATED_EXERCISES } from "../src/education/practice.js";
 import { mcrPatterns } from "@openmahjong/engine";
