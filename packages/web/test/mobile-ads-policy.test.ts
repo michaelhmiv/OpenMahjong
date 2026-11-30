@@ -143,6 +143,32 @@ describe("native plugin — bridge surface and fail-closed defaults", () => {
   });
 });
 
+describe("inert at load — the dark law at the native layer", () => {
+  const source = readRepoFile("mobile/ios/OpenMahjongAdsPlugin.swift");
+
+  it("load() fires no consent refresh, no SDK start, no network activity", () => {
+    const loadStart = source.indexOf("override public func load()");
+    const loadEnd = source.indexOf("startConsentRefreshIfNeeded", loadStart);
+    expect(loadStart).toBeGreaterThan(-1);
+    expect(loadEnd).toBeGreaterThan(loadStart);
+    const loadBody = source.slice(loadStart, loadEnd);
+    expect(loadBody).not.toContain("ConsentInformation");
+    expect(loadBody).not.toContain("requestConsentInfoUpdate");
+    expect(loadBody).not.toContain("MobileAds.shared");
+    expect(loadBody).not.toContain("ATTrackingManager");
+  });
+
+  it("the consent refresh starts lazily at the first genuine banner request", () => {
+    expect(source).toContain("private func startConsentRefreshIfNeeded()");
+    expect(source).toContain("guard !consentRefreshStarted");
+    const callStart = source.indexOf("func setBannerVisible");
+    const callEnd = source.indexOf("func showPrivacyOptions", callStart);
+    expect(callStart).toBeGreaterThan(-1);
+    expect(callEnd).toBeGreaterThan(callStart);
+    expect(source.slice(callStart, callEnd)).toContain("startConsentRefreshIfNeeded()");
+  });
+});
+
 describe("ad request privacy (settled decision: non-personalized only)", () => {
   const source = readRepoFile("mobile/ios/OpenMahjongAdsPlugin.swift");
 

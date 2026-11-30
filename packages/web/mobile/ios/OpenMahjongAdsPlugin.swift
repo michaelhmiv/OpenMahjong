@@ -65,6 +65,7 @@ public class OpenMahjongAdsPlugin: CAPPlugin, CAPBridgedPlugin {
     /// first rect arrives the banner is held back entirely.
     private var slotRect: CGRect?
     private var bannerRequested = false
+    private var consentRefreshStarted = false
     private var consentRefreshComplete = false
     private var consentFormActive = false
     private var adsInitialized = false
@@ -104,10 +105,26 @@ public class OpenMahjongAdsPlugin: CAPPlugin, CAPBridgedPlugin {
             : OpenMahjongAdsPlugin.storeBannerAdUnitID
     }
 
+    /// Deliberately INERT — the dark law at the native layer. While
+    /// the shipped config is dark, this plugin does nothing at
+    /// launch: no UMP consent refresh, no SDK initialization, no
+    /// network activity of any kind (a dark build making consent
+    /// calls at launch would contradict the brief's dark posture on
+    /// privacy grounds alone). All consent machinery starts lazily
+    /// at the first genuine banner request — see
+    /// startConsentRefreshIfNeeded, called from setBannerVisible.
+    /// A dark build is therefore indistinguishable from a build
+    /// without the plugin.
     override public func load() {
-        // Start the UMP consent refresh immediately, mirroring the
-        // Munch plugin's load(). No ad loads until a banner is
-        // actually requested (and the shipped web config never does).
+    }
+
+    /// One-shot UMP consent refresh, started lazily by the first
+    /// setBannerVisible call that genuinely requests a banner. On
+    /// completion it re-enters the banner flow if the request is
+    /// still live.
+    private func startConsentRefreshIfNeeded() {
+        guard !consentRefreshStarted else { return }
+        consentRefreshStarted = true
         let parameters = RequestParameters()
         ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) {
             [weak self] error in
@@ -162,6 +179,11 @@ public class OpenMahjongAdsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         if consentRefreshComplete {
             DispatchQueue.main.async { self.showConsentThenBanner() }
+        } else {
+            // First genuine request: start the consent machinery
+            // now (never at load). Its completion handler re-enters
+            // the banner flow while the request is live.
+            startConsentRefreshIfNeeded()
         }
     }
 
