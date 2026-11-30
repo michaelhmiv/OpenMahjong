@@ -1,6 +1,7 @@
 import {
   mcrDistance,
   variantAdapter,
+  pickPanamaPass,
   type CallAction,
   type CallContext,
   type PlayerView,
@@ -10,6 +11,12 @@ import {
   type VariantPublicView,
 } from "@openmahjong/engine";
 import { shantenStandardFast, shantenTaiwaneseFast } from "./analysis.js";
+import {
+  deterministicViewHash,
+  weightedBeginnerChoice,
+  normalizeBotDifficulty,
+  type BotPolicyOptions,
+} from "./difficulty.js";
 
 export interface VariantDiscardFact {
   readonly tileId: number;
@@ -160,10 +167,12 @@ export function evaluateVariantDiscards(publicView: PlayerView): VariantAdvice {
     options,
   };
 }
-export function createVariantPolicy(): Policy {
+export function createVariantPolicy(options: BotPolicyOptions = {}): Policy {
+  const difficulty = normalizeBotDifficulty(options.difficulty);
   return {
     turn(publicView: PlayerView, context: TurnContext): TurnAction {
       const view = asVariantView(publicView);
+      if (context.charleston) return { type: "discard", tileId: pickPanamaPass(view.hand)[0].id };
       if (context.canTsumo) return { type: "tsumo" };
       if (context.shouminkanOptions.length)
         return { type: "shouminkan", tileType: context.shouminkanOptions[0]! };
@@ -176,6 +185,35 @@ export function createVariantPolicy(): Policy {
           advice.recommendation.distance
         )
           return { type: "ankan", tileType: type };
+      }
+      if (difficulty === "expert" && advice.recommendation.distance === 0) {
+        const bestReady = [...advice.options]
+          .filter((o) => o.distance === 0)
+          .sort(
+            (a, b) =>
+              b.eligibleWaits.length - a.eligibleWaits.length ||
+              b.unseenImproving - a.unseenImproving ||
+              b.patternPotential - a.patternPotential ||
+              a.type - b.type ||
+              a.tileId - b.tileId,
+          )[0]!;
+        return { type: "discard", tileId: bestReady.tileId };
+      }
+      if (difficulty === "beginner" && advice.options.length >= 2 && advice.recommendation.distance >= 1) {
+        const pool = advice.options
+          .filter((o) => o.distance <= advice.recommendation.distance + 1)
+          .slice(0, 3);
+        const pick = weightedBeginnerChoice(view, pool, 31);
+        return { type: "discard", tileId: pick.tileId };
+      }
+      if (
+        difficulty === "medium" &&
+        advice.options.length >= 2 &&
+        advice.options[1]!.distance === advice.recommendation.distance &&
+        advice.recommendation.unseenImproving - advice.options[1]!.unseenImproving <= 2
+      ) {
+        const pick = advice.options[deterministicViewHash(view, 43) % 2]!;
+        return { type: "discard", tileId: pick.tileId };
       }
       return { type: "discard", tileId: advice.recommendation.tileId };
     },
@@ -218,7 +256,9 @@ export function createVariantPolicy(): Policy {
             best = Math.min(best, distance(view, c, view.melds.length + 1));
             c[t]!++;
           }
-        if (best < before) return candidate.action;
+        if (best < before || (difficulty === "beginner" && best === before && before >= 2)) {
+          return candidate.action;
+        }
       }
       return { type: "pass" };
     },

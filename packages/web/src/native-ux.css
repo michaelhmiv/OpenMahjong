@@ -1,0 +1,8 @@
+/* Landscape safe-area insets (#120): complements #app's top/bottom
+   env(safe-area-inset-*) padding in styles.css so landscape orientation
+   on notched iOS and Android devices never clips behind camera cutouts.
+   Desktop browsers report 0px, leaving web layout unchanged. */
+#app {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}

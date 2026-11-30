@@ -43,7 +43,8 @@ import {
 } from "./tiles.js";
 import { createWall, FIRST_INDICATOR_INDEX, MAX_KAN_DRAWS, validateWall, type Wall } from "./wall.js";
 import { shanten } from "./hand.js";
-import { DEFAULT_RULESET, resolveRuleset, type RulesetReference } from "./ruleset.js";
+import { createRng } from "./rng.js";
+import { DEFAULT_RULESET, normalizeHouseRules, resolveRuleset, type HouseRulesConfig, type RulesetReference } from "./ruleset.js";
 import {
   scoreHand,
   type Meld as ScoreMeld,
@@ -114,6 +115,9 @@ export interface DiscardEntry {
 // ---------------------------------------------------------------------------
 
 export interface TurnContext {
+  /** A variant setup decision using a discard action to select a pass tile. */
+  readonly charleston?: { readonly direction: "right" | "across" | "left"; readonly remaining: number };
+
   /** The tile just drawn (normal, rinshan, or the tile completing a kan
    *  decision chain); null when discarding after a pon/chi call. */
   readonly drawnTile: Tile | null;
@@ -340,6 +344,8 @@ export interface GameOptions {
   readonly initialScores?: readonly number[];
   /** Test hook: seat that deals the first hand (default 0). */
   readonly initialDealer?: Seat;
+  /** Optional custom-room house-rule overrides (#119). */
+  readonly houseRules?: Partial<HouseRulesConfig>;
 }
 
 export interface GameResult {
@@ -361,6 +367,7 @@ export class Game {
   private readonly wallFactory: GameOptions["wallFactory"];
   private readonly length: GameLength;
   private readonly seed: number | string;
+  private readonly houseRules: HouseRulesConfig;
   private readonly wallQueue: Wall[];
   private readonly shantenMemo = new Map<string, number>();
 
@@ -398,7 +405,12 @@ export class Game {
       validateWall(wall);
       return { liveWall: wall.liveWall.map((t) => ({ ...t })), deadWall: wall.deadWall.map((t) => ({ ...t })) };
     });
-    this.dealer = options.initialDealer ?? 0;
+    this.houseRules = normalizeHouseRules(options.houseRules);
+    this.dealer =
+      options.initialDealer ??
+      (this.houseRules.randomizeSeatWinds
+        ? (createRng(`${String(this.seed)}:seat-winds`).nextInt(4) as Seat)
+        : 0);
     if (!Number.isInteger(this.dealer) || this.dealer < 0 || this.dealer > 3) {
       throw new Error("initialDealer must be a seat from 0 to 3");
     }
@@ -861,11 +873,29 @@ export class Game {
         (!chankanFromAnkan || result.yaku.every((y) => y.id === "kokushi" || y.id === "kokushi-13"));
     }
     const counts = countsOf(player.tiles);
-    const canMeld = phase === "call" && !player.riichi && this.liveRemaining() > 0;
+    let fourthTileBlocked = false;
+    if (!this.houseRules.allowFourthTilePickup && phase === "call") {
+      let visibleCopies = this.indicators().filter((indicator) => indicator.type === tile.type).length;
+      for (const p of this.players) {
+        for (const d of p.discards) {
+          if (!d.called && d.tile.type === tile.type) visibleCopies++;
+        }
+        for (const m of p.melds) {
+          for (const mt of m.tiles) {
+            if (mt.type === tile.type) visibleCopies++;
+          }
+        }
+      }
+      fourthTileBlocked = visibleCopies >= 4;
+    }
+    const canMeld = phase === "call" && !player.riichi && this.liveRemaining() > 0 && !fourthTileBlocked;
     const canPon = canMeld && callStage !== "chi" && counts[tile.type]! >= 2;
     const canKan = canMeld && callStage !== "chi" && this.kanCount < MAX_KAN_DRAWS && counts[tile.type]! >= 3;
+    const currentChows = player.melds.filter((m) => m.kind === "chi").length;
+    const chowCapReached =
+      this.houseRules.maxChows !== null && currentChows >= this.houseRules.maxChows;
     const chiOptions: (readonly [number, number])[] = [];
-    if (canMeld && callStage !== "pon-kan" && player.seat === (fromSeat + 1) % 4 && tile.type < 27) {
+    if (canMeld && !chowCapReached && callStage !== "pon-kan" && player.seat === (fromSeat + 1) % 4 && tile.type < 27) {
       const rank = rankOf(tile.type);
       const base = suitOf(tile.type) * 9;
       const patterns: [number, number][] = [
@@ -1233,6 +1263,20 @@ export class Game {
       payments.push({ seat: other.seat, amount });
       gained += amount;
     }
+    if (this.houseRules.tableScoreLimit !== null) {
+      const cap = this.houseRules.tableScoreLimit;
+      const rawTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+      if (rawTotal > cap) {
+        // A cap is a ceiling. Floor equivalent shares independently so seat
+        // order cannot change what any payer owes.
+        const scaled = payments.map(({ seat, amount }) => ({
+          seat,
+          amount: Math.floor((amount / rawTotal) * cap / 100) * 100,
+        }));
+        payments.splice(0, payments.length, ...scaled);
+        gained = result.stickPoints + payments.reduce((sum, p) => sum + p.amount, 0);
+      }
+    }
     for (const p of payments) this.emitScore(p.seat, -p.amount);
     this.emitScore(player.seat, gained);
     this.sticks = 0;
@@ -1261,7 +1305,10 @@ export class Game {
     const result = scoreHand(
       this.buildScoreInput(winner, winTileType, "ron", opts),
     );
-    const amount = result.ronPoints!;
+    const amount =
+      this.houseRules.tableScoreLimit !== null
+        ? Math.min(result.ronPoints!, this.houseRules.tableScoreLimit)
+        : result.ronPoints!;
     this.emitScore(fromSeat, -amount);
     this.emitScore(winner.seat, amount + result.stickPoints);
     this.sticks = 0;

@@ -280,6 +280,7 @@ function reconstructAllSeats(input: unknown): AnalyzeReconstruction | { reason: 
   holder.game = new Game({
     seed: saved.seed, length: saved.length, policies: [policy, policy, policy, policy],
     ...(committedWalls ? { walls: committedWalls } : {}),
+    ...(saved.houseRules ? { houseRules: saved.houseRules } : {}),
   });
   let result: GameResult;
   try {

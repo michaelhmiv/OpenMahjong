@@ -22,7 +22,13 @@
  * tests rather than corrupting a game.
  */
 
-import { createAiPolicy, createLegacyAiPolicy, createVariantPolicy } from "@openmahjong/ai";
+import {
+  DEFAULT_BOT_DIFFICULTY,
+  createAiPolicy,
+  createLegacyAiPolicy,
+  createVariantPolicy,
+  type BotDifficulty,
+} from "@openmahjong/ai";
 import type {
   CallAction,
   CallContext,
@@ -53,10 +59,12 @@ export class HumanDriver implements SeatDriver {
 /** The AI seats: @openmahjong/ai's policy behind the seat-driver seam. */
 export class AiDriver implements SeatDriver {
   readonly name = "ai";
+  readonly difficulty: BotDifficulty;
   private readonly policy;
 
-  constructor(legacy = false) {
-    this.policy = legacy ? createLegacyAiPolicy() : createAiPolicy();
+  constructor(legacy = false, difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY) {
+    this.difficulty = difficulty;
+    this.policy = legacy ? createLegacyAiPolicy() : createAiPolicy({ difficulty });
   }
 
   turn(view: PlayerView, ctx: TurnContext): TurnAction {
@@ -69,8 +77,19 @@ export class AiDriver implements SeatDriver {
 }
 /** Variant-owned policy behind the same public seat-driver boundary. */
 export class VariantAiDriver implements SeatDriver {
-  readonly name="variant-ai";
-  private readonly policy=createVariantPolicy();
-  turn(view:PlayerView,context:TurnContext):TurnAction{return this.policy.turn(view,context);}
-  call(view:PlayerView,context:CallContext):CallAction{return this.policy.call(view,context);}
+  readonly name = "variant-ai";
+  readonly difficulty: BotDifficulty;
+  private readonly policy;
+
+  constructor(difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY) {
+    this.difficulty = difficulty;
+    this.policy = createVariantPolicy({ difficulty });
+  }
+
+  turn(view: PlayerView, context: TurnContext): TurnAction {
+    return this.policy.turn(view, context);
+  }
+  call(view: PlayerView, context: CallContext): CallAction {
+    return this.policy.call(view, context);
+  }
 }

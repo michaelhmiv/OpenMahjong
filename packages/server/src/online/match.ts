@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import type { AmericanJournal } from "./american-match.js";
 import { isDeepStrictEqual } from "node:util";
 import {
   Game,
@@ -17,6 +18,7 @@ import {
   type HandBoundary,
   DEFAULT_RULESET,
   ENGINE_VERSION,
+  type HouseRulesConfig,
   type VariantId,
   type VariantLength,
 } from "@openmahjong/engine";
@@ -24,12 +26,15 @@ import {
   AI_POLICY_VERSION,
   createAiPolicy,
   createVariantPolicy,
+  type BotDifficulty,
 } from "@openmahjong/ai";
 
 export type Format = {
-  variant: "riichi" | VariantId;
+  variant: "riichi" | "american" | VariantId;
   length: VariantLength;
   pace: "live" | "relaxed" | "correspondence";
+  botDifficulty?: BotDifficulty;
+  houseRules?: Partial<HouseRulesConfig>;
 };
 
 /**
@@ -53,8 +58,16 @@ export type Action = TurnAction | CallAction;
 export type Answer = { action: Action; by: "human" | "bot" | "clock" };
 export type Answers = Record<number, Answer>;
 export type Step = { id: string; answers: Answers };
+export type RoomOptions = {
+  version: 1;
+  botDifficulty: BotDifficulty;
+  houseRules: HouseRulesConfig;
+};
+
 export type Journal = {
   version: 1;
+  rules?: { seed: string; options: RoomOptions };
+  american?: AmericanJournal;
   handResult?: {
     kind: string;
     seat?: number;
@@ -163,9 +176,13 @@ export class TableEngine {
   ) {
     if (journal.version !== 1)
       throw new Error("Unsupported online match version");
+    if (format.variant === "american") throw new Error("American rooms require the American match engine");
     this.journal = journal;
-    this.policy =
-      format.variant === "riichi" ? createAiPolicy() : createVariantPolicy();
+    const difficulty = journal.rules?.options.botDifficulty ?? format.botDifficulty;
+    const houseRules = journal.rules?.options.houseRules ?? format.houseRules;
+    this.policy = format.variant === "riichi"
+      ? createAiPolicy(difficulty ? { difficulty } : {})
+      : createVariantPolicy(difficulty ? { difficulty } : {});
     const adapter =
       format.variant === "riichi" ? null : variantAdapter(format.variant);
     const versions = {
@@ -200,8 +217,9 @@ export class TableEngine {
     this.game =
       format.variant === "riichi"
         ? new Game({
-            seed: "online",
+            seed: journal.rules?.seed ?? "online",
             length: format.length as "east" | "south",
+            ...(houseRules ? { houseRules } : {}),
             wallFactory(hand) {
               const shuffled = wall(hand);
               return {
@@ -233,6 +251,9 @@ export class TableEngine {
 
   attach(journal: Journal) {
     this.journal = journal;
+  }
+  get charleston() {
+    return !this.next.done && this.next.value.kind === "turn" ? this.next.value.context.charleston : undefined;
   }
   get result() {
     return this.next.done ? this.next.value : null;

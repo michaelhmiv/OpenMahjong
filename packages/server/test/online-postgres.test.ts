@@ -1,3 +1,4 @@
+import type { AmericanTile } from "@openmahjong/engine";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../src/app.js";
@@ -74,6 +75,61 @@ describe.skipIf(!url)("online ownership and recovery in PostgreSQL", () => {
     await act(players[0]!, id, "start");
     return { players, id };
   }
+  it("persists custom options and pins them in a fresh engine's journal", async () => {
+    const owner = await player(true);
+    const custom = { ...f, botDifficulty: "expert" as const, houseRules: { maxChows: 0, randomizeSeatWinds: true } };
+    const { id } = await t.transaction((d) => t.create(d, owner, custom, "custom"));
+    const opened = await view(owner, id);
+    expect((await t.preview(opened.invite!)).tableOptions).toEqual(opened.tableOptions);
+    expect(opened.tableOptions).toMatchObject({ version: 1, botDifficulty: custom.botDifficulty, houseRules: custom.houseRules });
+    for (let seat = 0; seat < 3; seat++) await act(owner, id, "bot");
+    await act(owner, id, "start");
+    const archived = (await db.query("SELECT journal FROM online_rooms WHERE id=$1", [id])).rows[0].journal;
+    expect(archived.rules).toEqual({ seed: "online-" + id, options: opened.tableOptions });
+    expect(await view(owner, id, new OnlineTables(db))).toMatchObject({ tableOptions: opened.tableOptions });
+    const queued = await t.transaction((d) => t.create(d, owner, { ...custom, length: "south" }, "ranked"));
+    expect((await view(owner, queued.id)).tableOptions).toBeNull();
+  });
+
+  it("resumes an American room during the Charleston after server restart", async () => {
+    const owner = await player(true);
+    const room = await t.transaction((d) => t.create(d, owner,
+      { variant: "american", pace: "correspondence", length: "east" }, "custom"));
+    for (let seat = 0; seat < 3; seat++) await act(owner, room.id, "bot");
+    await act(owner, room.id, "start");
+    const american = (await view(owner, room.id)).american!;
+    expect(american.charleston).toBe("first-right");
+    expect(american.canAct).toBe(true);
+    const ids = (american.rack as AmericanTile[]).filter((tile) => tile.type !== 35).slice(0, 3).map((tile) => tile.id);
+    const fresh = new OnlineTables(db);
+    await fresh.transaction((d) => fresh.action(d, owner.id, room.id, {
+      american: { type: "tiles", ids }, revision: american.revision,
+    }));
+    const advanced = (await view(owner, room.id, new OnlineTables(db))).american!;
+    expect(advanced.charleston).toBe("first-across");
+    expect(advanced.rack).toHaveLength(14);
+    expect(advanced.players.every((seat: { seat: number }) => !("rack" in seat))).toBe(true);
+  });
+
+  it("queues SFU cleanup when a host disables media or a seated participant leaves", async () => {
+    const owner = await player(true);
+    const guest = await player();
+    const { id } = await t.transaction((d) => t.create(d, owner,
+      { variant: "riichi", pace: "relaxed", length: "east" }, "custom"));
+    const first = await view(owner, id);
+    expect(first.mediaEnabled).toBe(false);
+    await join(guest, first.invite!);
+    await expect(act(guest, id, "media-enable")).rejects.toThrow("Media host controls");
+    await act(owner, id, "media-enable");
+    expect(await view(guest, id)).toMatchObject({ mediaEnabled: true, mediaEpoch: 1 });
+    await act(guest, id, "leave");
+    await act(owner, id, "media-disable");
+    const { rows } = await db.query("SELECT room_name,participant FROM online_media_cleanup WHERE room_name=$1 ORDER BY id", [`om-room-${id}-1`]);
+    expect(rows.map((row) => row.participant)).toEqual([guest.id, null]);
+    await act(owner, id, "media-enable");
+    expect(await view(owner, id)).toMatchObject({ mediaEnabled: true, mediaEpoch: 2 });
+  });
+
   it("keeps an unlimited seat through guest expiry, code rotation and account conversion over HTTP", async () => {
     const store = new PgStore(db),
       origin = "http://localhost:4187";

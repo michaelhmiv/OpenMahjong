@@ -3,8 +3,9 @@
  * the coach (packages/coach). Pure extraction from policy.ts: every
  * candidate discard scored on the three stages the policy plays by —
  * efficiency (shanten, then ukeire), tile value (keep value), and
- * defense (danger against riichi threats). Behavior is unchanged; the
- * policy imports these back.
+ * defense (danger against riichi threats). Behavior at the default
+ * "strong" difficulty is unchanged; softer and sharper tiers scale
+ * these layers deterministically.
  */
 import {
   TILE_TYPE_COUNT,
@@ -23,6 +24,12 @@ import {
 } from "@openmahjong/engine";
 import { shantenFast, ukeireFast, waitsFast } from "./analysis.js";
 import { dangerOf, discardTypeSets, riichiThreats, visibleCounts } from "./danger.js";
+import {
+  BOT_DIFFICULTY_PROFILES,
+  weightedBeginnerChoice,
+  normalizeBotDifficulty,
+  type BotDifficulty,
+} from "./difficulty.js";
 
 // ---------------------------------------------------------------------------
 // Small view helpers
@@ -149,13 +156,22 @@ export interface DiscardCandidate {
   readonly danger: number;
 }
 
-export function evaluateDiscards(view: PlayerView, ctx: TurnContext, options: { readonly allInstances?: boolean } = {}): DiscardCandidate[] {
+export function evaluateDiscards(
+  view: PlayerView,
+  ctx: TurnContext,
+  options: { readonly allInstances?: boolean; readonly difficulty?: BotDifficulty } = {},
+): DiscardCandidate[] {
+  const difficulty = normalizeBotDifficulty(options.difficulty);
+  const profile = BOT_DIFFICULTY_PROFILES[difficulty];
   const counts = countsOfTiles(view.hand);
   const melds = view.melds.length;
   const visible = visibleCounts(view);
   const doraTypes = doraWeightsOf(view);
   const threats = riichiThreats(view);
-  const discardSets = threats.length > 0 ? discardTypeSets(view) : null;
+  const discardSets =
+    threats.length > 0 && profile.defenseMode !== "none"
+      ? discardTypeSets(view)
+      : null;
 
   const candidates: DiscardCandidate[] = [];
   const seen = new Set<TileType>();
@@ -182,9 +198,9 @@ export function evaluateDiscards(view: PlayerView, ctx: TurnContext, options: { 
       efficiency =
         ukeire.totalRemaining * 100 +
         ukeire.improving.length * 5 -
-        keepValue(type, counts, view, doraTypes) * 4;
+        keepValue(type, counts, view, doraTypes) * profile.keepValueWeight;
       // A red five discarded is a dora thrown away: price it in.
-      if (instance.red) efficiency -= 60;
+      if (instance.red) efficiency -= profile.redFiveDiscardPenalty;
       // At tenpai, WHAT you wait on matters: a wait on a yakuhai tile
       // (a dragon, or a wind that is worth han — double for a wind that
       // is both seat and round) is worth more than a bare wait.
@@ -199,9 +215,14 @@ export function evaluateDiscards(view: PlayerView, ctx: TurnContext, options: { 
         }
       }
     }
-    const danger = discardSets
+    let danger = discardSets
       ? dangerOf(type, view, counts, visible, discardSets)
       : 0;
+    if (profile.defenseMode === "genbutsu-only" && danger > 0) {
+      // Medium respects genbutsu (danger === 0) but does not distinguish
+      // suji/kabe gradations among non-genbutsu tiles.
+      danger = 50;
+    }
     candidates.push({ type, tile: instance, shantenAfter, efficiency, danger });
   }
   return candidates;
@@ -213,23 +234,51 @@ export function rankDiscardCandidates(
   view: PlayerView,
   ctx: TurnContext,
   candidates: readonly DiscardCandidate[],
+  options: { readonly difficulty?: BotDifficulty } = {},
 ): DiscardCandidate[] {
   if (candidates.length === 0) throw new Error("No legal discard candidate");
-  const threats = riichiThreats(view);
+  const difficulty = normalizeBotDifficulty(options.difficulty);
+  const profile = BOT_DIFFICULTY_PROFILES[difficulty];
+  const threats = profile.defenseMode === "none" ? [] : riichiThreats(view);
   const byEfficiency = (a: DiscardCandidate, b: DiscardCandidate): number =>
     a.shantenAfter - b.shantenAfter || b.efficiency - a.efficiency || a.type - b.type;
   const best = [...candidates].sort(byEfficiency)[0]!;
-  const pushValue = view.melds.every((m) => m.kind === "ankan") ||
-    valueProxy(view, countsOfTiles(view.hand), doraWeightsOf(view)) >= 2;
-  const folding = threats.length > 0 && best.shantenAfter !== 0 &&
-    !(best.shantenAfter === 1 && pushValue);
+  const handValue = valueProxy(view, countsOfTiles(view.hand), doraWeightsOf(view));
+  const closedHand = view.melds.every((m) => m.kind === "ankan");
+
+  let folding = false;
+  if (threats.length > 0 && best.shantenAfter !== 0) {
+    if (profile.defenseMode === "genbutsu-only") {
+      folding = best.shantenAfter >= 2;
+    } else if (profile.defenseMode === "tight") {
+      const lateWall = view.wallRemaining < 20;
+      const multiThreat = threats.length >= 2;
+      const pushThreshold = multiThreat ? 4 : lateWall ? 3 : 2;
+      const pushValue = (closedHand && !lateWall && !multiThreat) || handValue >= pushThreshold;
+      folding = !(best.shantenAfter === 1 && pushValue);
+    } else {
+      const pushValue = closedHand || handValue >= 2;
+      folding = !(best.shantenAfter === 1 && pushValue);
+    }
+  }
+
   let pool = [...candidates];
   if (!folding && ctx.riichiDiscardIds.length > 0) {
     const riichiPool = candidates.filter((c) => c.shantenAfter === best.shantenAfter && ctx.riichiDiscardIds.includes(c.tile.id));
     if (riichiPool.length > 0) pool = riichiPool;
   }
   if (threats.length === 0) {
-    return [...pool.sort(byEfficiency), ...candidates.filter((c) => !pool.includes(c)).sort(byEfficiency)];
+    const ranked = [...pool.sort(byEfficiency), ...candidates.filter((c) => !pool.includes(c)).sort(byEfficiency)];
+    if (difficulty === "beginner" && ranked.length >= 2 && ranked[0]!.shantenAfter >= 1) {
+      const nearBest = ranked
+        .filter((c) => c.shantenAfter <= ranked[0]!.shantenAfter + 1)
+        .slice(0, 3);
+      if (nearBest.length >= 2) {
+        const pick = weightedBeginnerChoice(view, nearBest, 17);
+        return [pick, ...ranked.filter((c) => c !== pick)];
+      }
+    }
+    return ranked;
   }
   if (folding) {
     return [...candidates].sort((a, b) => a.danger - b.danger || byEfficiency(a, b));
@@ -243,21 +292,35 @@ export function rankDiscardCandidates(
 
 /** Lightweight riichi/dama heuristic, shared so explanations describe
  * the same decision as the opponent. It does not compute expected value. */
-export function shouldDeclareRiichi(view: PlayerView, chosen: DiscardCandidate): boolean {
+export function shouldDeclareRiichi(
+  view: PlayerView,
+  chosen: DiscardCandidate,
+  options: { readonly difficulty?: BotDifficulty } = {},
+): boolean {
+  const difficulty = normalizeBotDifficulty(options.difficulty);
   const counts = countsOfTiles(view.hand);
   counts[chosen.type]!--;
   const visible = visibleCounts(view);
   visible[chosen.type]!++;
   const liveWaits = waitsFast(counts, visible, view.melds.length, ownedMeldCounts(view)).reduce((sum, w) => sum + w.remaining, 0);
-  if (liveWaits === 0 || (liveWaits === 1 && view.wallRemaining < 24)) return false;
+  if (liveWaits === 0) return false;
+  if (difficulty === "beginner") {
+    return true;
+  }
+  const lateSingleWaitWall = difficulty === "expert" ? 32 : 24;
+  if (liveWaits === 1 && view.wallRemaining < lateSingleWaitWall) return false;
   const closed = view.melds.every((m) => m.kind === "ankan");
   const yakuhai = counts.some((n, type) => n >= 3 && isYakuhai(type, view)) ||
     view.melds.some((m) => m.kind !== "chi" && isYakuhai(m.tiles[0]!.type, view));
   const tanyao = counts.every((n, type) => n === 0 || !isTerminalOrHonor(type)) &&
     view.melds.every((m) => m.tiles.every((t) => !isTerminalOrHonor(t.type)));
+  const proxy = valueProxy(view, counts, doraWeightsOf(view), chosen.tile);
+  if (difficulty === "expert" && closed && (yakuhai || tanyao) && proxy >= 4 && liveWaits >= 3) {
+    return false;
+  }
   // Dora without a yaku are not a valid ron. Only decline for this
   // rough high-value threshold when a yaku is independently known.
-  return !(closed && (yakuhai || tanyao) && valueProxy(view, counts, doraWeightsOf(view), chosen.tile) >= 5);
+  return !(closed && (yakuhai || tanyao) && proxy >= 5);
 }
 
 export function bestByEfficiency(candidates: DiscardCandidate[]): DiscardCandidate {

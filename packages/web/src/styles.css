@@ -990,3 +990,16 @@ html.large #table.armed .handrow .drawn { transform: translateY(-12px); }
 .i18n-sheet .col .pillbtn.ghost::after { inset: 0; }
 .i18n-sheet .fine { font-size: 12px; color: var(--dim); line-height: 1.45; margin-top: 12px; text-align: center; }
 .i18n-x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: var(--dim); font-size: 26px; font-weight: 400; line-height: 1; }
+
+.roadmap-mode-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.play-variant-seg { flex-wrap: wrap; justify-content: center; }
+.roadmap-mode.active { overflow: auto; padding: 8px; }
+.roadmap-settings fieldset { border: 1px solid var(--line, #52606b); border-radius: 12px; margin-block: 8px; padding: 8px; }
+.roadmap-settings label { display: block; margin-block: 5px; }
+.roadmap-ready { margin-inline-start: 5px; font-size: .85em; }
+.social-media-streams { display: flex; flex-wrap: wrap; gap: 4px; }
+.social-media-streams video { width: min(140px, 48%); border-radius: 8px; }
+.sol-tile > .tile { width: 100%; height: 100%; }
+.sol-tile.selected { outline: 2px solid var(--decisive); }
+.sol-tile.hint { outline: 2px solid #e9b949; }
+.social-hand-preview svg { display: block; width: 100%; height: auto; }

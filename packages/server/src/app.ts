@@ -527,7 +527,7 @@ export function createApp(deps: AppDeps): (
       const authed = await requireAuth(req, res);
       if (!authed) return;
       const variant = url.searchParams.get("variant") ?? "riichi";
-      if (!["riichi","hong-kong","mcr","taiwanese"].includes(variant)) throw new ValidationError("unsupported stats variant");
+      if (!["riichi","hong-kong","mcr","taiwanese","british","panama","filipino"].includes(variant)) throw new ValidationError("unsupported stats variant");
       sendJson(res, 200, await store.getStats(authed.user.id, variant as GameVariant));
       return;
     }

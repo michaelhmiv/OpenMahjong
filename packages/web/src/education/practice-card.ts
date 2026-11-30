@@ -11,7 +11,7 @@
  * invented for Open Mahjong from the pattern grammar of American
  * mahjong; no published card was consulted.
  */
-import cardData from "./practice-card.json" with { type: "json" };
+import { OPEN_PRACTICE_CARD_DATA as cardData } from "@openmahjong/engine";
 
 export interface PracticeCardGroup {
   readonly count: number;
