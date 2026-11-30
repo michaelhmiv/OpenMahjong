@@ -99,6 +99,7 @@ import { mountVariantTable } from "./variant-table-ui.js";
 import { mountVariantEducation } from "./variant-education-ui.js";
 import { mountAmericanCard } from "./american-card-ui.js";
 import { registerAmericanLessons } from "./american-lesson-ui.js";
+import { availableViewportHeight } from "./viewport.js";
 import {
   AMERICAN_LESSONS,
   AMERICAN_SECTION_ID,
@@ -894,7 +895,7 @@ export class App {
       // control remains 44px even on a 360px-wide phone.
       this.scale = 1;
       this.stage.style.width = `${Math.min(window.innerWidth, 430)}px`;
-      this.stage.style.height = `${window.innerHeight}px`;
+      this.stage.style.height = `${availableViewportHeight(this.root)}px`;
       this.stage.style.transform = "none";
       return;
     }
@@ -907,7 +908,12 @@ export class App {
     // aspect ratio; shorter or capped screens letterbox onto the same
     // ground colour, so no seam ever shows.
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    // Safe area (iOS step 2.5): the stage fills the height that is
+    // clear of the status bar / home indicator — #app's env()
+    // padding (styles.css) insets the box it centres in by the same
+    // amount. Desktop insets are 0, so vh is window.innerHeight
+    // exactly as before there.
+    const vh = availableViewportHeight(this.root);
     let s = vw / 390;
     let stageH = vh / s;
     if (stageH < 844) {
