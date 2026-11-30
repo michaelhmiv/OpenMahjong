@@ -6,6 +6,7 @@
  */
 
 import type { GameLength } from "@openmahjong/engine";
+import { DEFAULT_ORIENTATION_MODE, normalizeOrientationMode, type OrientationLockMode } from "./native-ux.js";
 import type { GameRecord } from "./api.js";
 import type { SavedGame } from "./runner.js";
 import { parseSavedGame } from "./replay.js";
@@ -23,6 +24,10 @@ export interface Settings {
    *  during CPU games. A pre-game choice on the landing, the same
    *  switch in Settings and in the in-game menu — one setting. */
   guided: boolean;
+  /** In-app screen orientation lock (#120). Defaults to "auto". */
+  orientationLock?: OrientationLockMode;
+  /** Tactile haptic feedback on tile interactions (#120). Defaults to true. */
+  haptics?: boolean;
 }
 
 const SETTINGS_KEY = "openmahjong.settings.v1";
@@ -42,6 +47,8 @@ export const DEFAULT_SETTINGS: Settings = {
   largeTiles: false,
   lastLength: "south",
   guided: false,
+  orientationLock: DEFAULT_ORIENTATION_MODE,
+  haptics: true,
 };
 
 function readJson<T>(key: string): T | null {
@@ -70,6 +77,8 @@ export function loadSettings(): Settings {
     largeTiles: typeof saved.largeTiles === "boolean" ? saved.largeTiles : DEFAULT_SETTINGS.largeTiles,
     lastLength: saved.lastLength === "east" || saved.lastLength === "south" ? saved.lastLength : DEFAULT_SETTINGS.lastLength,
     guided: typeof saved.guided === "boolean" ? saved.guided : DEFAULT_SETTINGS.guided,
+    orientationLock: normalizeOrientationMode(saved.orientationLock),
+    haptics: typeof saved.haptics === "boolean" ? saved.haptics : (DEFAULT_SETTINGS.haptics ?? true),
   };
 }
 

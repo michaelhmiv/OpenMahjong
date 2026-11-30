@@ -20,6 +20,11 @@ export interface Config {
    */
   googleIosClientId?: string | null;
   /**
+   * Optional Google OAuth client ID for the native Android app (#120).
+   * Accepted alongside the web and iOS client IDs on /auth/google/native.
+   */
+  googleAndroidClientId?: string | null;
+  /**
    * Audience expected in Apple identity tokens: the app bundle ID.
    * Optional for the same reason as above; defaults to
    * `app.openmahjong` via `appleAudience()`.
@@ -38,6 +43,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleClientId: env["GOOGLE_CLIENT_ID"] ?? null,
     googleClientSecret: env["GOOGLE_CLIENT_SECRET"] ?? null,
     googleIosClientId: env["GOOGLE_IOS_CLIENT_ID"] ?? null,
+    googleAndroidClientId: env["GOOGLE_ANDROID_CLIENT_ID"] ?? null,
     appleAudience: env["APPLE_AUDIENCE"] ?? "app.openmahjong",
     apiOrigin: env["API_ORIGIN"] ?? "https://api.openmahjong.app",
     cookieDomain: env["COOKIE_DOMAIN"] ?? ".openmahjong.app",
@@ -50,9 +56,11 @@ export function googleRedirectUri(config: Config): string {
 
 /** Every Google client ID a native ID token may be addressed to. */
 export function googleAudienceClientIds(config: Config): string[] {
-  return [config.googleClientId, config.googleIosClientId ?? null].filter(
-    (id): id is string => typeof id === "string" && id.length > 0,
-  );
+  return [
+    config.googleClientId,
+    config.googleIosClientId ?? null,
+    config.googleAndroidClientId ?? null,
+  ].filter((id): id is string => typeof id === "string" && id.length > 0);
 }
 
 /** The audience Apple identity tokens must carry (the bundle ID). */
