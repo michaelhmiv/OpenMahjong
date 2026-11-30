@@ -1,3 +1,7 @@
+ALTER TABLE online_rooms DROP CONSTRAINT online_rooms_pace_check;
+ALTER TABLE online_rooms ADD CONSTRAINT online_rooms_pace_check
+  CHECK (pace IN ('live', 'relaxed', 'correspondence'));
+
 ALTER TABLE online_rooms ADD COLUMN media_enabled boolean NOT NULL DEFAULT false;
 ALTER TABLE online_rooms ADD COLUMN media_epoch integer NOT NULL DEFAULT 0;
 ALTER TABLE online_rooms ADD CONSTRAINT online_media_requires_custom_live CHECK (
