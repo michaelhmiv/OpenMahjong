@@ -9,7 +9,8 @@
  * without ever throwing on unsupported browsers.
  */
 
-import { registerPlugin } from "@capacitor/core";
+import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
+import { ScreenOrientation } from "@capacitor/screen-orientation";
 import { isNativeShell } from "./native-auth.js";
 
 export const ORIENTATION_MODES = ["auto", "portrait", "landscape"] as const;
@@ -28,8 +29,16 @@ export interface HapticsPlugin {
   notification(options: { type: "SUCCESS" | "WARNING" | "ERROR" }): Promise<void>;
 }
 
-const ScreenOrientation = registerPlugin<ScreenOrientationPlugin>("ScreenOrientation");
-const Haptics = registerPlugin<HapticsPlugin>("Haptics");
+const impactStyles = { LIGHT: ImpactStyle.Light, MEDIUM: ImpactStyle.Medium, HEAVY: ImpactStyle.Heavy };
+const notificationTypes = {
+  SUCCESS: NotificationType.Success,
+  WARNING: NotificationType.Warning,
+  ERROR: NotificationType.Error,
+};
+const nativeHaptics: HapticsPlugin = {
+  impact: ({ style }) => Haptics.impact({ style: impactStyles[style] }),
+  notification: ({ type }) => Haptics.notification({ type: notificationTypes[type] }),
+};
 
 export function normalizeOrientationMode(value: unknown): OrientationLockMode {
   return typeof value === "string" &&
@@ -116,7 +125,7 @@ export async function triggerHaptic(
   if (!enabled) return false;
   const native = (deps.isNative ?? isNativeShell)();
   if (native) {
-    const plugin = deps.hapticsPlugin ?? Haptics;
+    const plugin = deps.hapticsPlugin ?? nativeHaptics;
     try {
       switch (kind) {
         case "select":
