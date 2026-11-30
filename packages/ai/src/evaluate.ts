@@ -156,6 +156,38 @@ export interface DiscardCandidate {
   readonly danger: number;
 }
 
+/** Estimate the next forced discard after likely improving draws. All
+ * weights come from public tile counts and visible opponent discards. */
+function followupDanger(
+  view: PlayerView, counts: number[], visible: readonly number[],
+  discardSets: ReturnType<typeof discardTypeSets>, melds: number,
+  improving: readonly { type: number; remaining: number }[],
+): number {
+  let weighted = 0;
+  let copies = 0;
+  const draws = [...improving].sort((a, b) => b.remaining - a.remaining || a.type - b.type).slice(0, 3);
+  for (const draw of draws) {
+    counts[draw.type]!++;
+    const drawnShanten = shantenFast(counts, melds);
+    let best = Infinity;
+    if (drawnShanten < 0) best = 0;
+    else for (let type = 0; type < counts.length; type++) {
+      if (counts[type] === 0) continue;
+      const danger = dangerOf(type, view, counts, visible, discardSets);
+      if (danger >= best) continue;
+      counts[type]!--;
+      if (shantenFast(counts, melds) <= drawnShanten) best = danger;
+      counts[type]!++;
+    }
+    counts[draw.type]!--;
+    if (Number.isFinite(best)) {
+      weighted += best * draw.remaining;
+      copies += draw.remaining;
+    }
+  }
+  return copies ? Math.round(weighted / copies / 4) : 0;
+}
+
 export function evaluateDiscards(
   view: PlayerView,
   ctx: TurnContext,
@@ -193,8 +225,12 @@ export function evaluateDiscards(
     afterVisible[type]!++;
     const shantenAfter = shantenFast(after, melds);
     let efficiency = 0;
+    let nextDanger = 0;
     if (countTiles(after) + 3 * melds === 13) {
       const ukeire = ukeireFast(after, afterVisible, melds);
+      if (profile.defenseMode === "tight" && discardSets && shantenAfter > 0) {
+        nextDanger = followupDanger(view, after, afterVisible, discardSets, melds, ukeire.improving);
+      }
       efficiency =
         ukeire.totalRemaining * 100 +
         ukeire.improving.length * 5 -
@@ -216,7 +252,7 @@ export function evaluateDiscards(
       }
     }
     let danger = discardSets
-      ? dangerOf(type, view, counts, visible, discardSets)
+      ? dangerOf(type, view, counts, visible, discardSets) + nextDanger
       : 0;
     if (profile.defenseMode === "genbutsu-only" && danger > 0) {
       // Medium respects genbutsu (danger === 0) but does not distinguish

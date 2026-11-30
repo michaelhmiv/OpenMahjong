@@ -419,15 +419,14 @@ describe("learn: the American section", () => {
     );
   });
 
-  it("there is no American game surface: Play offers no American", async () => {
+  it("opens a playable American table from the Play tab", async () => {
     new App(root);
     await settle();
     const home = root.querySelector("#screen-home")!;
-    expect(home.textContent).not.toContain("American");
-    expect(
-      [...home.querySelectorAll("button")].some((b) =>
-        /american/i.test(b.textContent ?? ""),
-      ),
-    ).toBe(false);
+    const play = [...home.querySelectorAll("button")].find((button) => button.textContent === "American Mahjong");
+    expect(play).toBeDefined();
+    play!.click();
+    expect(root.querySelector(".screen.active")?.id).toBe("screen-american-table");
+    expect(root.querySelectorAll("#screen-american-table .am-rack button")).toHaveLength(14);
   });
 });
