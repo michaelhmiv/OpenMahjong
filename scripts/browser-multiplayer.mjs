@@ -98,6 +98,9 @@ try {
       .getByRole("radio", { name: lengthLabels[length], exact: true })
       .click();
     await host.getByRole("button", { name: "Create custom room" }).click();
+    // The button opens the create sheet (119-finish frame 03), which
+    // inherits the lobby picks above; "Create room" confirms it.
+    await host.getByRole("button", { name: "Create room", exact: true }).click();
     // The invite link is a wrapping text block, not an input (C16: an
     // input cannot wrap, so the URL truncated against the Copy button).
     const invite = (await host.getByLabel("Invite link").textContent()).trim();
