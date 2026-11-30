@@ -721,6 +721,7 @@ export class OnlineTables {
       return fail("Analysis grades riichi games only", 409);
     const engine = new TableEngine(room, room.journal!, true);
     const versions = room.journal!.versions!;
+    const houseRules = room.journal!.rules?.options.houseRules;
     return {
       v: 2,
       engineVersion: versions.engine,
@@ -730,7 +731,7 @@ export class OnlineTables {
       length: room.length as "east" | "south",
       humanSeat: me.seat,
       decisions: engine.positions.map((p) => p.action),
-      ...(room.journal!.rules ? { houseRules: room.journal!.rules.options.houseRules } : {}),
+      ...(hasHouseRuleOverrides(houseRules) ? { houseRules } : {}),
       walls: room.journal!.walls,
       id: room.id,
     };

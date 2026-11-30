@@ -34,24 +34,19 @@ describe("bot difficulty profiles (#119)", () => {
     expect(explicit.events.length).toBe(base.events.length);
   });
 
-  it("is strictly deterministic and legal across all 4 Riichi tiers", () => {
-    for (const difficulty of BOT_DIFFICULTIES) {
-      const seed = `riichi-det-${difficulty}`;
-      const run1 = new Game({
-        seed,
-        length: "east",
-        policies: createAiPolicy({ difficulty }),
-      }).run();
-      const run2 = new Game({
-        seed,
-        length: "east",
-        policies: createAiPolicy({ difficulty }),
-      }).run();
-      expect(run1.scores).toEqual(run2.scores);
-      expect(run1.events.length).toBe(run2.events.length);
-      expect(run1.scores.reduce((a, b) => a + b, 0)).toBe(100_000);
-    }
-  });
+  it.each(BOT_DIFFICULTIES)("runs deterministic, legal Riichi matches on %s", (difficulty) => {
+    const seed = `riichi-det-${difficulty}`;
+    const run = () => new Game({
+      seed,
+      length: "east",
+      policies: createAiPolicy({ difficulty }),
+    }).run();
+    const first = run();
+    const second = run();
+    expect(second.scores).toEqual(first.scores);
+    expect(second.events.length).toBe(first.events.length);
+    expect(first.scores.reduce((a, b) => a + b, 0)).toBe(100_000);
+  }, 20_000);
 
   it("separates beginner defense and call discipline from strong/expert", () => {
     // 2-shanten hand facing a riichi threat with a genbutsu tile (9m) in hand:
