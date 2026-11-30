@@ -2,6 +2,7 @@
   "dependencies": {
     "@openmahjong/ai": "*",
     "@openmahjong/engine": "*",
+    "livekit-server-sdk": "2.20.1",
     "openskill": "^4.1.1",
     "pg": "^8.13.0"
   },

@@ -5,6 +5,9 @@
  * 3. `navigator.clipboard.writeText` fallback on desktop browsers
  */
 
+import { Capacitor } from "@capacitor/core";
+import { Share } from "@capacitor/share";
+
 export interface SharePayload {
   title?: string;
   text?: string;
@@ -36,14 +39,7 @@ export interface ShareEnvironment {
 }
 
 function defaultEnv(): ShareEnvironment {
-  const cap =
-    typeof window !== "undefined"
-      ? (
-          window as unknown as {
-            Capacitor?: { Plugins?: { Share?: CapacitorSharePlugin } };
-          }
-        ).Capacitor?.Plugins?.Share ?? null
-      : null;
+  const cap = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Share") ? Share : null;
 
   const nav = typeof navigator !== "undefined" ? navigator : null;
   const webShare =

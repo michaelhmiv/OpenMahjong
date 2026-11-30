@@ -1,3 +1,5 @@
+import { API_BASE } from "../api.js";
+
 /**
  * Client-side state & API contract for private/custom room audio/video chat (#118).
  *
@@ -38,7 +40,7 @@ export interface RoomMediaSessionState {
 
 /** Returns whether table audio/video chat is allowed for the given room origin & pace. */
 export function isRoomMediaAllowed(origin: string, pace: string): boolean {
-  return origin === "custom" && pace !== "correspondence";
+  return origin === "custom" && (pace === "live" || pace === "relaxed");
 }
 
 export function createInitialMediaSessionState(tableEnabled = false): RoomMediaSessionState {
@@ -67,10 +69,13 @@ export async function requestRoomMediaToken(
   csrfToken: string,
   mode: RoomMediaMode = "audio",
   fetchFn: typeof fetch = fetch,
+  apiOrigin = (import.meta as ImportMeta & { env?: { VITE_ONLINE_API_ORIGIN?: string } })
+    .env?.VITE_ONLINE_API_ORIGIN ?? API_BASE,
 ): Promise<RoomMediaTokenResponse> {
-  const res = await fetchFn(`/api/online/rooms/${encodeURIComponent(roomId)}/media-token`, {
+  const res = await fetchFn(`${apiOrigin}/api/online/rooms/${encodeURIComponent(roomId)}/media-token`, {
     method: "POST",
     credentials: "include",
+    cache: "no-store",
     headers: {
       "content-type": "application/json",
       "x-csrf-token": csrfToken,

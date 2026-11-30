@@ -8,6 +8,7 @@
 import { createServer } from "node:http";
 import { Pool } from "pg";
 import { OnlineHttp } from "./online/http.js";
+import { createMediaCleanup } from "./online/media-cleanup.js";
 import { OnlineTables } from "./online/service.js";
 import { createApp } from "./app.js";
 import {
@@ -47,7 +48,19 @@ async function main(): Promise<void> {
       // custom and friendly switches beside it.
       ranked: process.env.ONLINE_RANKED !== "off",
     });
-    online = new OnlineHttp(tables, livekitMediaConfig(config));
+    const media = livekitMediaConfig(config);
+    online = new OnlineHttp(tables, media);
+    if (media) {
+      const cleanupMedia = createMediaCleanup(pool, media);
+      let cleaningMedia = false;
+      setInterval(async () => {
+        if (cleaningMedia) return;
+        cleaningMedia = true;
+        try { await cleanupMedia(); }
+        catch { console.error("[online] media cleanup failed"); }
+        finally { cleaningMedia = false; }
+      }, 1000).unref();
+    }
     if (process.env.ONLINE_METRICS === "on") {
       const delivery = online;
       let measuring = false;

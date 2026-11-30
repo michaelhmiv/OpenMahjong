@@ -40,7 +40,7 @@ function makeMockResponse() {
 }
 
 function makeMockTables(
-  membershipRow: { origin: string; pace: string; state: string; seat: number } | null,
+  membershipRow: { origin: string; pace: string; state: string; seat: number; media_enabled?: boolean } | null,
 ): OnlineTables {
   return {
     db: {
@@ -53,7 +53,7 @@ function makeMockTables(
         }
         if (sql.includes("FROM online_rooms")) {
           return {
-            rows: membershipRow ? [membershipRow] : [],
+            rows: membershipRow ? [{ media_enabled: true, media_epoch: 1, ...membershipRow }] : [],
             rowCount: membershipRow ? 1 : 0,
           };
         }
@@ -163,6 +163,7 @@ describe("LiveKit media-token minting & HTTP guardrails (#118)", () => {
   it("rejects unseated players, ranked rooms, correspondence rooms, and finished rooms", async () => {
     const cases = [
       { row: null, expectedStatus: 403 },
+      { row: { origin: "custom", pace: "live", state: "playing", seat: 1, media_enabled: false }, expectedStatus: 403 },
       { row: { origin: "ranked", pace: "live", state: "playing", seat: 1 }, expectedStatus: 403 },
       { row: { origin: "custom", pace: "correspondence", state: "playing", seat: 1 }, expectedStatus: 403 },
       { row: { origin: "custom", pace: "live", state: "finished", seat: 1 }, expectedStatus: 409 },

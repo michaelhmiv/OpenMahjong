@@ -57,10 +57,15 @@ export function mountRoomInviteCard(
   card.append(el("h3", "social-card-title", options.roomTitle ?? "Invite Players"));
 
   const qrWrap = el("div", "social-qr-wrap");
-  qrWrap.innerHTML = renderQrSvg(inviteUrl, {
-    size: options.qrSize ?? 180,
-    ariaLabel: "Scan to join this Mahjong room",
-  });
+  try {
+    qrWrap.innerHTML = renderQrSvg(inviteUrl, {
+      size: options.qrSize ?? 180,
+      ariaLabel: "Scan to join this Mahjong room",
+    });
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    qrWrap.textContent = "Use the invite link below.";
+  }
   card.append(qrWrap);
 
   const urlEl = el("code", "social-invite-url", inviteUrl);
@@ -221,6 +226,9 @@ export interface RoomMediaBarOptions {
   readonly origin: string;
   readonly pace: string;
   readonly seats: readonly { readonly seat: number; readonly name: string }[];
+  readonly enabled?: boolean;
+  readonly onMicMuted?: (muted: boolean) => Promise<void> | void;
+  readonly onSeatMuted?: (seat: number, muted: boolean) => void;
   readonly onJoinMedia?: (mode: RoomMediaMode) => Promise<void> | void;
   readonly onLeaveMedia?: () => void;
   readonly onStateChange?: (state: RoomMediaSessionState) => void;
@@ -233,8 +241,11 @@ export interface RoomMediaBarOptions {
 export function mountRoomMediaBar(
   container: HTMLElement,
   options: RoomMediaBarOptions,
-): { getState(): RoomMediaSessionState; destroy(): void } {
-  const allowed = isRoomMediaAllowed(options.origin, options.pace);
+): { getState(): RoomMediaSessionState; disconnected(): void; destroy(): void } {
+  const allowed = isRoomMediaAllowed(options.origin, options.pace) && options.enabled !== false;
+  let busy = false;
+  let destroyed = false;
+  let status = "";
   let state = createInitialMediaSessionState(allowed);
   const root = el("div", "social-media-bar");
   container.replaceChildren(root);
@@ -244,8 +255,30 @@ export function mountRoomMediaBar(
     render();
   }
 
+  async function join(mode: RoomMediaMode): Promise<void> {
+    if (busy || !options.onJoinMedia) return;
+    busy = true;
+    status = "";
+    render();
+    try {
+      await options.onJoinMedia(mode);
+      if (destroyed) { options.onLeaveMedia?.(); return; }
+      state = { ...state, joined: true, mode, cameraEnabled: mode === "audio-video" };
+    } catch (error) {
+      status = error instanceof Error ? error.message : "Could not connect to table media.";
+    } finally {
+      busy = false;
+      if (!destroyed) emit();
+    }
+  }
+
   function render(): void {
     root.replaceChildren();
+    if (status) {
+      const notice = el("p", "social-media-status", status);
+      notice.setAttribute("role", "status");
+      root.append(notice);
+    }
     if (!allowed) {
       root.append(
         el(
@@ -260,19 +293,13 @@ export function mountRoomMediaBar(
     if (!state.joined) {
       const joinAudioBtn = el("button", "social-btn primary", "Join Voice");
       joinAudioBtn.type = "button";
-      joinAudioBtn.addEventListener("click", async () => {
-        await options.onJoinMedia?.("audio");
-        state = { ...state, joined: true, mode: "audio", cameraEnabled: false };
-        emit();
-      });
+      joinAudioBtn.disabled = busy || !options.onJoinMedia;
+      joinAudioBtn.addEventListener("click", () => void join("audio"));
 
       const joinVideoBtn = el("button", "social-btn", "Join Voice + Video");
       joinVideoBtn.type = "button";
-      joinVideoBtn.addEventListener("click", async () => {
-        await options.onJoinMedia?.("audio-video");
-        state = { ...state, joined: true, mode: "audio-video", cameraEnabled: true };
-        emit();
-      });
+      joinVideoBtn.disabled = busy || !options.onJoinMedia;
+      joinVideoBtn.addEventListener("click", () => void join("audio-video"));
 
       root.append(joinAudioBtn, joinVideoBtn);
       return;
@@ -280,9 +307,15 @@ export function mountRoomMediaBar(
 
     const muteSelfBtn = el("button", "social-btn", state.selfMuted ? "Unmute Mic" : "Mute Mic");
     muteSelfBtn.type = "button";
-    muteSelfBtn.addEventListener("click", () => {
-      state = { ...state, selfMuted: !state.selfMuted };
-      emit();
+    muteSelfBtn.addEventListener("click", async () => {
+      if (busy) return;
+      busy = true;
+      const muted = !state.selfMuted;
+      try {
+        await options.onMicMuted?.(muted);
+        if (state.joined) state = { ...state, selfMuted: muted };
+      } catch { status = "Could not change microphone state."; }
+      finally { busy = false; if (!destroyed) emit(); }
     });
 
     const leaveBtn = el("button", "social-btn secondary", "Leave Voice");
@@ -307,6 +340,7 @@ export function mountRoomMediaBar(
       seatBtn.dataset["seat"] = String(s.seat);
       seatBtn.addEventListener("click", () => {
         state = toggleSeatMute(state, s.seat);
+        options.onSeatMuted?.(s.seat, state.mutedSeats.has(s.seat));
         emit();
       });
       seatList.append(seatBtn);
@@ -318,7 +352,15 @@ export function mountRoomMediaBar(
 
   return {
     getState: () => state,
+    disconnected() {
+      if (!destroyed && state.joined) {
+        state = createInitialMediaSessionState(allowed);
+        emit();
+      }
+    },
     destroy() {
+      destroyed = true;
+      if (state.joined) options.onLeaveMedia?.();
       container.replaceChildren();
     },
   };

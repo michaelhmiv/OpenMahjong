@@ -291,7 +291,7 @@ export class OnlineHttp {
           503,
         );
       }
-      const roomId = mediaMatch[1]!;
+      const roomId = uuid(mediaMatch[1]!);
       const mode: MediaMode =
         b.mode === "audio-video" ? "audio-video" : "audio";
       const membership = (
@@ -300,18 +300,20 @@ export class OnlineHttp {
           pace: string;
           state: string;
           seat: number;
+          media_enabled: boolean;
+          media_epoch: number;
         }>(
-          `SELECT r.origin, r.pace, r.state, s.seat
+          `SELECT r.origin, r.pace, r.state, s.seat, r.media_enabled, r.media_epoch
            FROM online_rooms r
            JOIN online_seats s ON s.room = r.id
-           WHERE r.id = $1 AND s.player = $2`,
+           WHERE r.id = $1 AND s.player = $2 AND NOT s.covered`,
           [roomId, p.id],
         )
       ).rows[0];
       if (!membership) return fail("You are not seated at this table", 403);
       if (
         membership.origin !== "custom" ||
-        membership.pace === "correspondence"
+        (membership.pace !== "live" && membership.pace !== "relaxed")
       ) {
         return fail(
           "Voice and video chat is only available in live or relaxed custom rooms",
@@ -321,10 +323,12 @@ export class OnlineHttp {
       if (membership.state !== "waiting" && membership.state !== "playing") {
         return fail("This table is no longer active", 409);
       }
+      if (!membership.media_enabled) return fail("Table media is disabled", 403);
       json(
         res,
-        createLiveKitMediaToken(this.mediaConfig, {
+        createLiveKitMediaToken({ ...this.mediaConfig, ttlSeconds: 120 }, {
           roomId,
+          roomEpoch: membership.media_epoch,
           identity: p.id,
           name: p.name,
           seat: membership.seat,

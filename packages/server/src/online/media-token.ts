@@ -44,6 +44,7 @@ export const DEFAULT_MEDIA_CONSTRAINTS: MediaClientConstraints = {
 
 export interface MediaTokenRequest {
   roomId: string;
+  roomEpoch?: number;
   identity: string;
   name: string;
   seat: number;
@@ -91,7 +92,7 @@ export function createLiveKitMediaToken(
   const now = Math.floor(req.nowSeconds ?? Date.now() / 1000);
   const ttl = Math.max(60, Math.min(3600, Math.floor(config.ttlSeconds ?? 900)));
   const exp = now + ttl;
-  const roomName = `om-room-${req.roomId}`;
+  const roomName = `om-room-${req.roomId}${req.roomEpoch === undefined ? "" : `-${req.roomEpoch}`}`;
 
   const header = { alg: "HS256", typ: "JWT" };
   const payload = {
