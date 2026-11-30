@@ -19,7 +19,7 @@ import {
  */
 export interface SolitaireTile {
   readonly id: number;
-  readonly type: number;
+  type: number;
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -79,79 +79,45 @@ function buildStandardPairs(): [number, number][] {
   return pairs;
 }
 
-/**
- * Generate a guaranteed-solvable 144-tile board by repeatedly removing
- * two currently-free slots and assigning them a matching pair.
- */
+/** Find pairwise removals against the geometry, independent of the tile faces. */
+function planRemovals(
+  slots: readonly (SlotCoord & { id: number })[],
+  seed: string,
+): SolitaireMove[] | null {
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const rng = createRng(`${seed}:geometry:${attempt}`);
+    const active = [...slots];
+    const moves: SolitaireMove[] = [];
+    while (active.length > 0) {
+      const free = active.filter((slot) => isSlotFree(slot, active));
+      if (free.length < 2) break;
+      const order = rng.shuffle(free).sort((a, b) => b.z - a.z);
+      const [a, b] = [order[0]!, order[1]!];
+      moves.push({ a: a.id, b: b.id });
+      active.splice(active.indexOf(a), 1);
+      active.splice(active.indexOf(b), 1);
+    }
+    if (active.length === 0) return moves;
+  }
+  return null;
+}
+
+/** Assign matching faces along a fully legal removal sequence. */
 export function createSolvableBoard(
   layoutId: SolitaireLayoutId,
   seed: string | number,
 ): { readonly tiles: SolitaireTile[]; readonly solution: readonly SolitaireMove[] } {
-  const layout = SOLITAIRE_LAYOUTS[layoutId];
-  if (layout.slots.length !== 144) {
-    throw new Error(`Layout ${layoutId} must have 144 slots`);
-  }
-
-  for (let attempt = 0; attempt < 32; attempt++) {
-    const rng = createRng(`${String(seed)}:${layoutId}:${attempt}`);
-    const pairs = rng.shuffle(buildStandardPairs());
-    const remaining = layout.slots.map((slot, index) => ({ slot, index }));
-    const assigned: (SolitaireTile | null)[] = new Array(144).fill(null);
-    const solution: SolitaireMove[] = [];
-    let stuck = false;
-
-    for (const [typeA, typeB] of pairs) {
-      const coords = remaining.map((r) => r.slot);
-      const free = remaining.filter((r) => isSlotFree(r.slot, coords));
-      if (free.length < 2) {
-        stuck = true;
-        break;
-      }
-      // Prefer picking from higher layers first so reverse-deal rarely dead-ends.
-      const maxZ = Math.max(...free.map((f) => f.slot.z));
-      const weighted = rng.shuffle(free).sort((a, b) => {
-        const aTop = a.slot.z === maxZ ? 0 : 1;
-        const bTop = b.slot.z === maxZ ? 0 : 1;
-        return aTop - bTop;
-      });
-      const pickA = weighted[0]!;
-      const pickB = weighted[1]!;
-
-      assigned[pickA.index] = {
-        id: pickA.index,
-        type: typeA,
-        x: pickA.slot.x,
-        y: pickA.slot.y,
-        z: pickA.slot.z,
-        removed: false,
-      };
-      assigned[pickB.index] = {
-        id: pickB.index,
-        type: typeB,
-        x: pickB.slot.x,
-        y: pickB.slot.y,
-        z: pickB.slot.z,
-        removed: false,
-      };
-      solution.push({ a: pickA.index, b: pickB.index });
-
-      for (let i = remaining.length - 1; i >= 0; i--) {
-        const idx = remaining[i]!.index;
-        if (idx === pickA.index || idx === pickB.index) {
-          remaining.splice(i, 1);
-        }
-      }
-    }
-
-    if (!stuck) {
-      return {
-        tiles: assigned as SolitaireTile[],
-        solution,
-      };
-    }
-  }
-
-  throw new Error(`Could not generate solvable board for layout ${layoutId}`);
+  const { slots } = SOLITAIRE_LAYOUTS[layoutId];
+  if (slots.length !== 144) throw new Error(`Layout ${layoutId} must have 144 slots`);
+  const key = `${String(seed)}:${layoutId}`;
+  const tiles = slots.map((slot, id) => ({ ...slot, id, type: 0, removed: false }));
+  const solution = planRemovals(tiles, key);
+  if (!solution) throw new Error(`Could not generate solvable board for layout ${layoutId}`);
+  const pairs = createRng(`${key}:faces`).shuffle(buildStandardPairs());
+  solution.forEach(({ a, b }, i) => {
+    [tiles[a]!.type, tiles[b]!.type] = pairs[i]!;
+  });
+  return { tiles, solution };
 }
 
 export class SolitaireGame {
@@ -159,7 +125,8 @@ export class SolitaireGame {
   readonly seed: string;
   readonly tiles: SolitaireTile[];
   readonly solution: readonly SolitaireMove[];
-  private readonly history: SolitaireMove[] = [];
+  private readonly history: (SolitaireMove | ReadonlyMap<number, number>)[] = [];
+  private matches = 0;
   shufflesUsed = 0;
 
   constructor(layout: SolitaireLayoutId, seed: string | number) {
@@ -175,7 +142,7 @@ export class SolitaireGame {
   }
 
   get moveCount(): number {
-    return this.history.length;
+    return this.matches;
   }
 
   get canUndo(): boolean {
@@ -233,12 +200,18 @@ export class SolitaireGame {
     tileA.removed = true;
     tileB.removed = true;
     this.history.push({ a: idA, b: idB });
+    this.matches++;
     return true;
   }
 
   undo(): SolitaireMove | null {
     const last = this.history.pop();
     if (!last) return null;
+    if (!("a" in last)) {
+      for (const [id, type] of last) this.tiles[id]!.type = type;
+      return null;
+    }
+    this.matches--;
     this.tiles[last.a]!.removed = false;
     this.tiles[last.b]!.removed = false;
     return last;
@@ -248,12 +221,27 @@ export class SolitaireGame {
   shuffleRemaining(): boolean {
     const active = this.tiles.filter((t) => !t.removed);
     if (active.length < 2) return false;
-    this.shufflesUsed++;
-    const rng = createRng(`${this.seed}:shuffle:${this.shufflesUsed}`);
-    const types = rng.shuffle(active.map((t) => t.type));
-    for (let i = 0; i < active.length; i++) {
-      (active[i]! as { type: number }).type = types[i]!;
+    const key = `${this.seed}:shuffle:${this.shufflesUsed + 1}`;
+    const solution = planRemovals(active, key);
+    if (!solution) return false;
+    const groups = new Map<number, number[]>();
+    for (const { type } of active) {
+      const group = matchGroupOf(type);
+      const faces = groups.get(group) ?? [];
+      faces.push(type);
+      groups.set(group, faces);
     }
+    const pairs: [number, number][] = [];
+    for (const faces of groups.values()) {
+      if (faces.length % 2) return false;
+      for (let i = 0; i < faces.length; i += 2) pairs.push([faces[i]!, faces[i + 1]!]);
+    }
+    const shuffled = createRng(`${key}:faces`).shuffle(pairs);
+    this.history.push(new Map(active.map(({ id, type }) => [id, type])));
+    solution.forEach(({ a, b }, i) => {
+      [this.tiles[a]!.type, this.tiles[b]!.type] = shuffled[i]!;
+    });
+    this.shufflesUsed++;
     return true;
   }
 }

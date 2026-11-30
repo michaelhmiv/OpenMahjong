@@ -64,19 +64,30 @@ export function mountSolitaireBoard(
   let game = new SolitaireGame(layout, options.seed ?? `sol-${Date.now().toString(36)}`);
   let selectedId: number | null = null;
   let hintMove: SolitaireMove | null = null;
-  let recordedCurrentWin = false;
+  let recordedResult = false;
+  let startedAt = performance.now();
+  let shuffleStatus = "";
   let destroyed = false;
 
   const root = el("section", "sol-root");
   root.setAttribute("aria-label", "Mahjong Solitaire Board");
   container.replaceChildren(root);
 
+  function recordResult(won: boolean): void {
+    if (recordedResult) return;
+    recordedResult = true;
+    recordSolitaireResult(layout, won, Math.max(1, Math.round(performance.now() - startedAt)));
+  }
+
   function startNewDeal(nextLayout: SolitaireLayoutId): void {
+    if (game.moveCount > 0 || game.shufflesUsed > 0) recordResult(false);
     layout = nextLayout;
     game = new SolitaireGame(layout, `sol-${Date.now().toString(36)}`);
     selectedId = null;
     hintMove = null;
-    recordedCurrentWin = false;
+    recordedResult = false;
+    startedAt = performance.now();
+    shuffleStatus = "";
     rerender();
   }
 
@@ -96,10 +107,7 @@ export function mountSolitaireBoard(
     const matched = game.match(selectedId, tile.id);
     if (matched) {
       selectedId = null;
-      if (game.status === "won" && !recordedCurrentWin) {
-        recordedCurrentWin = true;
-        recordSolitaireResult(layout, true, 0);
-      }
+      if (game.status === "won") recordResult(true);
     } else {
       selectedId = tile.id;
     }
@@ -146,6 +154,7 @@ export function mountSolitaireBoard(
     undoBtn.disabled = !game.canUndo;
     undoBtn.addEventListener("click", () => {
       game.undo();
+      shuffleStatus = "";
       selectedId = null;
       hintMove = null;
       rerender();
@@ -155,7 +164,9 @@ export function mountSolitaireBoard(
     shuffleBtn.type = "button";
     shuffleBtn.disabled = game.remainingCount === 0;
     shuffleBtn.addEventListener("click", () => {
-      game.shuffleRemaining();
+      shuffleStatus = game.shuffleRemaining()
+        ? ""
+        : "This arrangement cannot be reshuffled. Undo a move to continue.";
       selectedId = null;
       hintMove = null;
       rerender();
@@ -174,6 +185,11 @@ export function mountSolitaireBoard(
     }
 
     root.append(header, toolbar);
+    if (shuffleStatus) {
+      const notice = el("p", "sol-banner", shuffleStatus);
+      notice.setAttribute("role", "status");
+      root.append(notice);
+    }
 
     if (game.status === "won") {
       const banner = el("div", "sol-banner won", "Board cleared! You solved this deal.");
@@ -192,7 +208,8 @@ export function mountSolitaireBoard(
     // Positioned 3D board stage
     const stage = el("div", "sol-stage");
     stage.style.position = "relative";
-    stage.style.minHeight = "440px";
+    stage.style.width = "min(100%, 840px)";
+    stage.style.aspectRatio = "840 / 480";
 
     const freeIds = new Set(game.freeTiles().map((t) => t.id));
     const ordered = [...game.tiles].sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
@@ -212,8 +229,12 @@ export function mountSolitaireBoard(
       btn.disabled = !isFree;
       btn.dataset["tileId"] = String(tile.id);
       btn.style.position = "absolute";
-      btn.style.left = `${tile.x * 24 - tile.z * 4}px`;
-      btn.style.top = `${tile.y * 30 - tile.z * 4}px`;
+      btn.style.left = `${(tile.x * 24 - tile.z * 4 + 16) / 8.4}%`;
+      btn.style.top = `${(tile.y * 30 - tile.z * 4 + 16) / 4.8}%`;
+      btn.style.width = "5.6%";
+      btn.style.height = "12%";
+      btn.style.padding = "0";
+      btn.style.fontSize = "clamp(8px, 2vw, 17px)";
       btn.style.zIndex = String(tile.z * 10 + 1);
       btn.addEventListener("click", () => handleTileClick(tile));
       stage.append(btn);
@@ -230,6 +251,7 @@ export function mountSolitaireBoard(
     },
     rerender,
     destroy() {
+      if (game.moveCount > 0 || game.shufflesUsed > 0) recordResult(false);
       destroyed = true;
       container.replaceChildren();
     },

@@ -114,6 +114,9 @@ export interface DiscardEntry {
 // ---------------------------------------------------------------------------
 
 export interface TurnContext {
+  /** A variant setup decision using a discard action to select a pass tile. */
+  readonly charleston?: { readonly direction: "right" | "across" | "left"; readonly remaining: number };
+
   /** The tile just drawn (normal, rinshan, or the tile completing a kan
    *  decision chain); null when discarding after a pon/chi call. */
   readonly drawnTile: Tile | null;

@@ -1,7 +1,7 @@
 /**
  * Filipino (16-tile) Mahjong ruleset adapter (#117).
  *
- * 144 tiles (136 standard + 8 flowers/seasons), 16 standing tiles (5 sets + pair),
+ * Manila profile (108 suited tiles and 36 bonus tiles), 16 standing tiles (5 sets + pair),
  * initial flower replacement passes, 0-minimum eligibility, and Filipino bonus
  * hand scoring (Pong-Pong / All-Pungs, Escalera / All-Chows, Concealed, Bunot,
  * Flush, and per-flower bonuses).
@@ -36,15 +36,33 @@ export function filipinoPayments(
 
 export function scoreFilipino(input: VariantScoreInput): VariantScore {
   const concealed = closedPortion(input.counts, input.melds, 5);
+  if (input.counts.slice(27).some(Boolean))
+    return { units: 0, qualifyingUnits: 0, patterns: [], eligible: false };
   if (!concealed[input.winningTile]) {
     throw new Error("Winning tile must be in the standing hand");
   }
   const shapes = standardShapes(input.counts, input.melds, 5);
-  if (!shapes.length) {
+  const sevenPairs = !input.melds.length && concealed.some((n, type) => {
+    for (const group of [n >= 3 ? [type, type, type] : [],
+      type % 9 <= 6 ? [type, type + 1, type + 2] : []]) {
+      if (!group.length) continue;
+      const rest = [...concealed];
+      group.forEach((tile) => rest[tile]!--);
+      if (rest.every((copies) => copies >= 0 && copies % 2 === 0)
+          && rest.reduce((sum, copies) => sum + copies, 0) === 14) return true;
+    }
+    return false;
+  });
+  if (!shapes.length && !sevenPairs) {
     return { units: 0, qualifyingUnits: 0, patterns: [], eligible: false };
   }
 
-  let best: VariantPattern[] = [];
+  let best: VariantPattern[] = sevenPairs ? [
+    { id: "ph-win", name: "Mahjong (16-tile)", units: 1 },
+    { id: "ph-seven-pairs", name: "Siete pares", units: 3 },
+    { id: "ph-concealed", name: "Concealed hand", units: 2 },
+    ...input.flowers.map(() => ({ id: "ph-flower", name: "Bonus tile", units: 1 })),
+  ] : [];
   for (const shape of shapes) {
     const found: VariantPattern[] = [{ id: "ph-win", name: "Mahjong (16-tile)", units: 1 }];
     const add = (id: string, name: string, units: number) =>
@@ -54,16 +72,13 @@ export function scoreFilipino(input: VariantScoreInput): VariantScore {
     const suits = new Set(
       input.counts.flatMap((n, t) => (n && t < 27 ? [Math.floor(t / 9)] : [])),
     );
-    const honors = input.counts.slice(27).some((n) => n > 0);
 
     if (input.selfDraw) add("bunot", "Self-draw (Bunot)", 1);
     if (input.melds.every((m) => m.kind === "ankan")) add("concealed", "Concealed hand", 2);
     if (pungs.length === 5) add("all-pungs", "All pungs", 3);
     else if (pungs.length === 0) add("all-chows", "All sequences", 2);
 
-    if (suits.size === 0) add("all-honors", "All honors", 6);
-    else if (suits.size === 1 && !honors) add("full-flush", "Full flush", 6);
-    else if (suits.size === 1) add("half-flush", "One suit with honors", 3);
+    if (suits.size === 1) add("full-flush", "Full flush", 6);
 
     if (input.replacement) add("replacement", "Replacement tile win", 1);
     if (input.robbingQuad) add("robbing-quad", "Robbing a kong", 1);
@@ -99,6 +114,7 @@ export const FILIPINO: VariantAdapter = {
   reserve: 16,
   concealedQuadsFaceDown: false,
   initialFlowerPasses: true,
+  isBonusTile: (type) => type >= 27,
   replacementBonus: (kind) => kind === "quad" || kind === "flower",
   inventory: chineseInventory,
   score: scoreFilipino,

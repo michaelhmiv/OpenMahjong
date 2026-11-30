@@ -73,40 +73,34 @@ export function executePanamaCharleston(
     hand,
   ) => pickPanamaPass(hand),
 ): [Tile[], Tile[], Tile[], Tile[]] {
-  const current: [Tile[], Tile[], Tile[], Tile[]] = [
-    [...hands[0]],
-    [...hands[1]],
-    [...hands[2]],
-    [...hands[3]],
-  ];
-
-  const offsetFor: Record<PanamaCharlestonDirection, number> = {
-    right: 1,
-    across: 2,
-    left: 3,
-  };
-
+  let current = hands.map((hand) => [...hand]) as [Tile[], Tile[], Tile[], Tile[]];
   for (const step of PANAMA_CHARLESTON_STEPS) {
-    const outgoing: [Tile[], Tile[], Tile[], Tile[]] = [[], [], [], []];
-    for (let seat = 0; seat < 4; seat++) {
-      const picked = choosePass(seat, current[seat]!, step);
-      const ids = new Set(picked.map((t) => t.id));
-      if (ids.size !== 3) throw new Error(`Seat ${seat}: Panama pass must choose 3 distinct tiles`);
-      const beforeLen = current[seat]!.length;
-      current[seat] = current[seat]!.filter((t) => !ids.has(t.id));
-      if (current[seat]!.length !== beforeLen - 3) {
-        throw new Error(`Seat ${seat}: Panama pass tile not in hand`);
-      }
-      outgoing[seat] = [...picked];
-    }
-    const offset = offsetFor[step];
-    for (let seat = 0; seat < 4; seat++) {
-      const dest = (seat + offset) % 4;
-      current[dest]!.push(...outgoing[seat]!);
-      current[dest]!.sort((a, b) => a.type - b.type || a.id - b.id);
-    }
+    const selected = current.map((hand, seat) => choosePass(seat, hand, step).map((tile) => tile.id));
+    current = exchangePanamaPass(current, selected, step);
   }
   return current;
+}
+
+/** Validate every seat's selection against the current rack before transferring it. */
+export function exchangePanamaPass(
+  hands: readonly (readonly Tile[])[],
+  selections: readonly (readonly number[])[],
+  direction: PanamaCharlestonDirection,
+): [Tile[], Tile[], Tile[], Tile[]] {
+  const removals = selections.map((ids, seat) => {
+    const unique = new Set(ids);
+    const tiles = hands[seat]!.filter((tile) => unique.has(tile.id));
+    if (ids.length !== 3 || unique.size !== 3 || tiles.length !== 3 || tiles.some((tile) => tile.type >= 34))
+      throw new Error(`Seat ${seat}: invalid Panama pass`);
+    return tiles;
+  });
+  const offset = { right: 1, across: 2, left: 3 }[direction];
+  const rack = (seat: number): Tile[] => {
+    const sent = new Set(removals[seat]!.map((tile) => tile.id));
+    return [...hands[seat]!.filter((tile) => !sent.has(tile.id)), ...removals[(seat + 4 - offset) % 4]!]
+      .sort((a, b) => a.type - b.type || a.id - b.id);
+  };
+  return [rack(0), rack(1), rack(2), rack(3)];
 }
 
 export function panamaPayments(
@@ -213,5 +207,10 @@ export const PANAMA: VariantAdapter = {
     return chinesePublicView(this, state, seat);
   },
   turnContext: chineseTurnContext,
-  callContext: chineseCallContext,
+  callContext(state, seat, from, tile, stage, canWin) {
+    const context = chineseCallContext(state, seat, from, tile, stage, canWin);
+    return state.players[seat]!.melds.some((meld) => meld.kind === "chi")
+      ? { ...context, chiOptions: [] }
+      : context;
+  },
 };

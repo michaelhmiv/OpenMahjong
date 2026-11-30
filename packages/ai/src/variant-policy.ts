@@ -1,6 +1,7 @@
 import {
   mcrDistance,
   variantAdapter,
+  pickPanamaPass,
   type CallAction,
   type CallContext,
   type PlayerView,
@@ -164,6 +165,7 @@ export function createVariantPolicy(): Policy {
   return {
     turn(publicView: PlayerView, context: TurnContext): TurnAction {
       const view = asVariantView(publicView);
+      if (context.charleston) return { type: "discard", tileId: pickPanamaPass(view.hand)[0].id };
       if (context.canTsumo) return { type: "tsumo" };
       if (context.shouminkanOptions.length)
         return { type: "shouminkan", tileType: context.shouminkanOptions[0]! };

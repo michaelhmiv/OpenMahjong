@@ -234,6 +234,9 @@ export class TableEngine {
   attach(journal: Journal) {
     this.journal = journal;
   }
+  get charleston() {
+    return !this.next.done && this.next.value.kind === "turn" ? this.next.value.context.charleston : undefined;
+  }
   get result() {
     return this.next.done ? this.next.value : null;
   }

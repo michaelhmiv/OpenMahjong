@@ -19,6 +19,7 @@ import type {
   VariantPattern,
   VariantScore,
   VariantScoreInput,
+  VariantSeatState,
 } from "./types.js";
 
 export const BRITISH_LIMIT_POINTS = 1000;
@@ -50,6 +51,48 @@ export function isBritishKnitting(
   return pairs === 7;
 }
 
+export function isBritishTripleKnitting(counts: readonly number[]): boolean {
+  if (counts.slice(27).some(Boolean)) return false;
+  for (let rank = 0; rank < 9; rank++) {
+    for (let missingSuit = 0; missingSuit < 3; missingSuit++) {
+      const remaining = counts.slice();
+      for (let suit = 0; suit < 3; suit++) if (suit !== missingSuit) remaining[suit * 9 + rank]!--;
+      let groups = 0;
+      for (let r = 0; r < 9; r++) {
+        const n = remaining[r]!;
+        if (n < 0 || remaining[9 + r] !== n || remaining[18 + r] !== n) break;
+        groups += n;
+        if (r === 8 && groups === 4) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function britishLoserScore(seat: VariantSeatState, seatWind: number, roundWind: number): number {
+  let base = seat.flowers.length * 4;
+  let doubles = seat.flowers.filter((tile) => (tile.type - 34) % 4 === seatWind - 27).length;
+  for (const start of [34, 38]) {
+    if ([0, 1, 2, 3].every((n) => seat.flowers.some((t) => t.type === start + n))) doubles += 3;
+  }
+  const addSet = (type: number, size: number, concealed: boolean) => {
+    base += 2 * (isTerminalOrHonor(type) ? 2 : 1) * (size === 4 ? 4 : 1) * (concealed ? 2 : 1);
+    if (type >= 31) doubles++;
+    if (type === seatWind) doubles++;
+    if (type === roundWind) doubles++;
+  };
+  for (const meld of seat.melds) {
+    if (meld.kind !== "chi") addSet(meld.tiles[0]!.type, meld.tiles.length, meld.kind === "ankan");
+  }
+  const counts = new Array<number>(34).fill(0);
+  for (const tile of seat.tiles) counts[tile.type]!++;
+  counts.forEach((n, type) => {
+    if (n >= 3) addSet(type, n, true);
+    else if (n === 2 && (type >= 31 || type === seatWind || type === roundWind)) base += 2;
+  });
+  return Math.min(BRITISH_LIMIT_POINTS, base * 2 ** doubles);
+}
+
 export function britishPayments(
   points: number,
   context: {
@@ -74,9 +117,11 @@ export function scoreBritish(input: VariantScoreInput): VariantScore {
   if (!c[input.winningTile]) {
     throw new Error("Winning tile must be concealed before the win");
   }
-  const shapes = standardShapes(input.counts, input.melds, 4);
+  const shapes = input.melds.filter((meld) => meld.kind === "chi").length > 1
+    ? [] : standardShapes(input.counts, input.melds, 4);
   const orphans = !input.melds.length && isOrphans(input.counts);
-  const knitting = isBritishKnitting(input.counts, input.melds.length);
+  const tripleKnitting = !input.melds.length && isBritishTripleKnitting(input.counts);
+  const knitting = isBritishKnitting(input.counts, input.melds.length) || tripleKnitting;
 
   if (!shapes.length && !orphans && !knitting) {
     return { units: 0, qualifyingUnits: 0, patterns: [], eligible: false };
@@ -97,7 +142,7 @@ export function scoreBritish(input: VariantScoreInput): VariantScore {
   if (knitting && !shapes.length) {
     const halfLimit = 500;
     const patterns: VariantPattern[] = [
-      { id: "br-knitting", name: "Knitting", units: halfLimit },
+      { id: tripleKnitting ? "br-triple-knitting" : "br-knitting", name: tripleKnitting ? "Triple Knitting" : "Knitting", units: halfLimit },
     ];
     return {
       units: halfLimit,
@@ -239,5 +284,11 @@ export const BRITISH: VariantAdapter = {
     return chinesePublicView(this, state, seat);
   },
   turnContext: chineseTurnContext,
-  callContext: chineseCallContext,
+  loserScore: britishLoserScore,
+  callContext(state, seat, from, tile, stage, canWin) {
+    const context = chineseCallContext(state, seat, from, tile, stage, canWin);
+    return state.players[seat]!.melds.some((meld) => meld.kind === "chi")
+      ? { ...context, chiOptions: [] }
+      : context;
+  },
 };

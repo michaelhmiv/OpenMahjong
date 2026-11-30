@@ -112,12 +112,12 @@ describe("regional ruleset adapters (#117)", () => {
 
   it("scores Filipino 16-tile (5-meld + pair) hands and computes payouts", () => {
     const counts = countsFrom([
-      0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 18, 19, 20, 31, 31,
+      0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 18, 19, 20, 22, 22,
     ]);
     const score = scoreFilipino({
       counts,
       melds: [],
-      winningTile: 31,
+      winningTile: 22,
       selfDraw: true,
       seatWind: 27,
       roundWind: 27,
@@ -129,7 +129,7 @@ describe("regional ruleset adapters (#117)", () => {
       lastCopy: false,
     });
     expect(score.eligible).toBe(true);
-    expect(score.units).toBeGreaterThanOrEqual(6);
+    expect(score.units).toBeGreaterThanOrEqual(5);
     const pays = filipinoPayments(score.units, { winner: 1, payer: 2, selfDraw: false, dealer: 0 });
     expect(pays).toEqual([{ seat: 2, amount: 10 + score.units * 10 }]);
   });

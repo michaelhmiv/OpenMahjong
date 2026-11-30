@@ -166,7 +166,7 @@ export function validateGame(input: unknown): GameRecord {
     score,
     finishedAt,
     log,
-    ...(variant !== "riichi" ? { variant: variant as "hong-kong" | "mcr" | "taiwanese" } : {}),
+    ...(variant !== "riichi" ? { variant: variant as "hong-kong" | "mcr" | "taiwanese" | "british" | "panama" | "filipino" } : {}),
     stats,
   };
 }

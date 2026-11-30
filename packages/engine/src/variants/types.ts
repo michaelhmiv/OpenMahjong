@@ -82,6 +82,8 @@ export interface VariantAdapter {
   readonly reserve: number;
   readonly concealedQuadsFaceDown: boolean;
   readonly initialFlowerPasses?: boolean;
+  isBonusTile?(type: number): boolean;
+  loserScore?(seat: VariantSeatState, seatWind: number, roundWind: number): number;
   replacementBonus(kind: "ordinary" | "quad" | "flower"): boolean;
   onHandStart?(): void;
   onDraw?(state: VariantPublicState, seat: number, replacement: boolean): void;
