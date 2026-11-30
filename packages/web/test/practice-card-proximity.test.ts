@@ -46,6 +46,20 @@ describe("Practice Card rack proximity", () => {
     expect(rankPracticeCardHands([...rack].reverse())).toEqual(ranking);
   });
 
+  it("keeps a split hand first as the rack gains its missing tile", () => {
+    const rack = [
+      ...number(1, 2, 2), ...number(2, 4, 3), ...number(1, 6, 3),
+      ...number(2, 8, 4), ...number(1, 8, 1),
+    ];
+    expect(suggestion("EV-1", rack)?.tilesNeeded).toBe(7);
+    expect(rankPracticeCardHands(rack)[0]).toEqual({
+      handId: "EV-2", suitAssignment: [1, 2, 0], tilesNeeded: 1, jokersUsed: 0,
+    });
+    expect(rankPracticeCardHands([...rack, ...number(1, 8, 1)])[0]).toMatchObject({
+      handId: "EV-2", tilesNeeded: 0,
+    });
+  });
+
   it("prefers an equally close suit assignment that needs fewer rack jokers", () => {
     const rack = [...number(0, 2, 3), ...number(1, 4, 1), ...number(2, 4, 2), ...jokers(8)];
     expect(suggestion("RN-3", rack)).toEqual({
@@ -82,11 +96,12 @@ describe("Practice Card rack proximity", () => {
     );
   });
 
-  it("rejects impossible rack sizes, tile counts, and ranks", () => {
+  it("rejects impossible rack sizes, tile counts, ranks, and suits", () => {
     expect(() => rankPracticeCardHands([...flowers(8), ...jokers(7)])).toThrow(RangeError);
     expect(() => rankPracticeCardHands(jokers(9))).toThrow(RangeError);
     expect(() => rankPracticeCardHands(flowers(9))).toThrow(RangeError);
     expect(() => rankPracticeCardHands(number(2, 3, 5))).toThrow(RangeError);
     expect(() => rankPracticeCardHands(number(0, 2.5, 1))).toThrow(RangeError);
+    expect(() => rankPracticeCardHands(number(3 as 0 | 1 | 2, 2, 1))).toThrow(RangeError);
   });
 });

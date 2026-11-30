@@ -137,7 +137,7 @@ const HAND_SIZE = 14;
 function tileKey(group: NaturalTile, suits?: SuitAssignment): string {
   switch (group.kind) {
     case "number":
-      return `suit${suits?.[group.suit] ?? group.suit}:${group.rank}`;
+      return `suit${suits ? suits[group.suit] : group.suit}:${group.rank}`;
     case "wind":
       return `wind:${group.wind}`;
     case "dragon":
@@ -269,6 +269,7 @@ export interface PracticeCardSuggestion {
 
 /** Rank every Practice Card hand by the minimum number of missing tiles.
  * Accepts up to 14 concealed tiles, with physical suit indices as above.
+ * Throws RangeError for an oversized rack, invalid number tiles, or excess copies.
  * This is rack overlap, not a prediction about draws or a hand verifier for
  * exposed racks. Equal distances retain printed card order. Within a hand,
  * equal distances prefer fewer jokers, then lexicographic suit assignment.
@@ -286,6 +287,9 @@ export function rankPracticeCardHands(
       (!Number.isInteger(tile.rank) || tile.rank < 1 || tile.rank > 9)
     ) {
       throw new RangeError("Practice rack tile rank must be an integer from 1 to 9");
+    }
+    if (tile.kind === "number" && tile.suit !== 0 && tile.suit !== 1 && tile.suit !== 2) {
+      throw new RangeError("Practice rack tile suit must be 0 (Bams), 1 (Craks), or 2 (Dots)");
     }
     const key = tile.kind === "joker" ? "joker" : tileKey(tile);
     const count = (counts.get(key) ?? 0) + 1;
