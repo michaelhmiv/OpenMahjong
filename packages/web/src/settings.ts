@@ -30,6 +30,10 @@ export interface Settings {
   guided: boolean;
   /** Selectable CPU opponent difficulty (#119). Defaults to "strong". */
   botDifficulty?: BotDifficulty;
+  /** Table assist toggle: sort/group discard pile view (#119). */
+  sortDiscardPile?: boolean;
+  /** Table assist toggle: show ready-hand (tenpai) alerts (#119). */
+  readyHandAlerts?: boolean;
 }
 
 const SETTINGS_KEY = "openmahjong.settings.v1";
@@ -50,6 +54,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lastLength: "south",
   guided: false,
   botDifficulty: DEFAULT_BOT_DIFFICULTY,
+  sortDiscardPile: false,
+  readyHandAlerts: true,
 };
 
 function readJson<T>(key: string): T | null {
@@ -79,6 +85,14 @@ export function loadSettings(): Settings {
     lastLength: saved.lastLength === "east" || saved.lastLength === "south" ? saved.lastLength : DEFAULT_SETTINGS.lastLength,
     guided: typeof saved.guided === "boolean" ? saved.guided : DEFAULT_SETTINGS.guided,
     botDifficulty: normalizeBotDifficulty(saved.botDifficulty),
+    sortDiscardPile:
+      typeof saved.sortDiscardPile === "boolean"
+        ? saved.sortDiscardPile
+        : (DEFAULT_SETTINGS.sortDiscardPile ?? false),
+    readyHandAlerts:
+      typeof saved.readyHandAlerts === "boolean"
+        ? saved.readyHandAlerts
+        : (DEFAULT_SETTINGS.readyHandAlerts ?? true),
   };
 }
 

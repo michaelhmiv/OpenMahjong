@@ -17,6 +17,7 @@ import {
   type HandBoundary,
   DEFAULT_RULESET,
   ENGINE_VERSION,
+  type HouseRulesConfig,
   type VariantId,
   type VariantLength,
 } from "@openmahjong/engine";
@@ -24,12 +25,15 @@ import {
   AI_POLICY_VERSION,
   createAiPolicy,
   createVariantPolicy,
+  type BotDifficulty,
 } from "@openmahjong/ai";
 
 export type Format = {
   variant: "riichi" | VariantId;
   length: VariantLength;
   pace: "live" | "relaxed" | "correspondence";
+  botDifficulty?: BotDifficulty;
+  houseRules?: Partial<HouseRulesConfig>;
 };
 
 /**
@@ -165,7 +169,9 @@ export class TableEngine {
       throw new Error("Unsupported online match version");
     this.journal = journal;
     this.policy =
-      format.variant === "riichi" ? createAiPolicy() : createVariantPolicy();
+      format.variant === "riichi"
+        ? createAiPolicy(format.botDifficulty ? { difficulty: format.botDifficulty } : {})
+        : createVariantPolicy(format.botDifficulty ? { difficulty: format.botDifficulty } : {});
     const adapter =
       format.variant === "riichi" ? null : variantAdapter(format.variant);
     const versions = {
@@ -202,6 +208,7 @@ export class TableEngine {
         ? new Game({
             seed: "online",
             length: format.length as "east" | "south",
+            ...(format.houseRules ? { houseRules: format.houseRules } : {}),
             wallFactory(hand) {
               const shuffled = wall(hand);
               return {
