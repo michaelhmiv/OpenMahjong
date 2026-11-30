@@ -9,7 +9,7 @@
  * design phase, re-expressed here so the card's physical legality
  * is guarded by the repo's own tests (test/american-card.test.ts).
  */
-import cardData from "./practice-card.json" with { type: "json" };
+import { OPEN_PRACTICE_CARD_DATA as cardData } from "@openmahjong/engine";
 
 export const PRACTICE_CARD_LABEL =
   "Practice Card — an original training card, not the official National Mah Jongg League card";

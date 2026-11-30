@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import type { AmericanJournal } from "./american-match.js";
 import { isDeepStrictEqual } from "node:util";
 import {
   Game,
@@ -27,7 +28,7 @@ import {
 } from "@openmahjong/ai";
 
 export type Format = {
-  variant: "riichi" | VariantId;
+  variant: "riichi" | "american" | VariantId;
   length: VariantLength;
   pace: "live" | "relaxed" | "correspondence";
 };
@@ -55,6 +56,7 @@ export type Answers = Record<number, Answer>;
 export type Step = { id: string; answers: Answers };
 export type Journal = {
   version: 1;
+  american?: AmericanJournal;
   handResult?: {
     kind: string;
     seat?: number;
@@ -163,6 +165,7 @@ export class TableEngine {
   ) {
     if (journal.version !== 1)
       throw new Error("Unsupported online match version");
+    if (format.variant === "american") throw new Error("American rooms require the American match engine");
     this.journal = journal;
     this.policy =
       format.variant === "riichi" ? createAiPolicy() : createVariantPolicy();

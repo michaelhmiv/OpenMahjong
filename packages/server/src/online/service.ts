@@ -1,3 +1,4 @@
+import { AmericanOnlineMatch, newAmericanJournal } from "./american-match.js";
 import { randomInt, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { rate, rating } from "openskill";
@@ -61,10 +62,11 @@ export function uuid(value: unknown): string {
     return fail("Invalid identifier");
   return value;
 }
-export function formatOf(b: Record<string, unknown>): Format {
+export function formatOf(b: Record<string, unknown>, custom = false): Format {
   if (
     typeof b.variant !== "string" ||
-    !["riichi", "hong-kong", "mcr", "taiwanese"].includes(b.variant) ||
+    (!["riichi", "hong-kong", "mcr", "taiwanese"].includes(b.variant)
+      && !(custom && b.variant === "american" && b.length === "east")) ||
     typeof b.length !== "string" ||
     !["east", "south", "full"].includes(b.length) ||
     (b.variant === "riichi" && b.length === "full") ||
@@ -154,7 +156,8 @@ export class OnlineTables {
     const open = await this.db
       .query(`SELECT r.id,r.variant,r.length,r.pace,(SELECT p.name FROM online_players p WHERE p.id=r.host) AS host,count(s.seat)::int occupied,
       count(s.seat) FILTER (WHERE s.player IS NULL)::int bots FROM online_rooms r JOIN online_seats s ON s.room=r.id
-      WHERE r.state='waiting' AND r.origin='custom' AND r.listed GROUP BY r.id HAVING count(*)<4 ORDER BY r.created_at LIMIT 100`);
+      WHERE r.state='waiting' AND r.origin='custom' AND r.listed AND r.variant<>'american'
+      GROUP BY r.id HAVING count(*)<4 ORDER BY r.created_at LIMIT 100`);
     return { games: mine.rows, open: open.rows, enabled: this.enabled };
   }
 
@@ -277,7 +280,8 @@ export class OnlineTables {
     const room = await lockRoom(db, row.id);
     if (
       room.origin !== "custom" ||
-      (!room.listed && invite !== room.invite) ||
+      ((!room.listed || room.variant === "american") &&
+        (typeof invite !== "string" || invite !== room.invite)) ||
       room.state !== "waiting"
     )
       return fail("Room unavailable", 404);
@@ -297,6 +301,7 @@ export class OnlineTables {
     }
     room.state = "playing";
     room.journal = newJournal();
+    if (room.variant === "american") room.journal.american = newAmericanJournal();
     await db.query(
       "UPDATE online_rooms SET state='playing',listed=false,invite=NULL WHERE id=$1",
       [room.id],
@@ -400,6 +405,8 @@ export class OnlineTables {
           "DELETE FROM online_seats WHERE room=$1 AND seat=$2 AND player IS NULL",
           [id, Number.isInteger(index) ? index : -1],
         );
+      else if (kind === "list" && room.variant === "american")
+        return fail("American tables require an invitation", 409);
       else if (kind === "list" || kind === "unlist")
         await db.query("UPDATE online_rooms SET listed=$2 WHERE id=$1", [
           id,
@@ -414,7 +421,8 @@ export class OnlineTables {
     const room =
       (
         await db.query<Room>(
-          `SELECT id,variant,length,pace,origin,state,host,listed,invite,result,rating_void_reason
+          `SELECT id,variant,length,pace,origin,state,host,listed,invite,result,rating_void_reason,
+        CASE WHEN variant = 'american' THEN journal END AS journal
       FROM online_rooms WHERE id=$1 FOR SHARE`,
           [uuid(id)],
         )
@@ -475,6 +483,10 @@ export class OnlineTables {
       return { ...summary, offer: offer ?? null };
     }
     if (room.state === "waiting" || room.state === "closed") return summary;
+    if (room.variant === "american" && room.journal?.american) {
+      const match = new AmericanOnlineMatch(room.journal.american);
+      return { ...summary, american: match.view(me.seat, summary.controlling && !me.covered) };
+    }
     if (room.state === "finished") {
       const ratings = await db.query(
         "SELECT s.seat,c.before_rating,c.after_rating FROM online_rating_changes c JOIN online_seats s ON s.room=c.room AND s.player=c.player WHERE c.room=$1 ORDER BY s.seat",
@@ -563,6 +575,7 @@ export class OnlineTables {
     const me = member(await seatsOf(db, id), actor);
     if (room.state !== "finished")
       return fail("Review opens after final settlement", 409);
+    if (room.variant === "american") return fail("American replay display is unavailable", 409);
     const engine = new TableEngine(room, room.journal!, true);
     const recorded = engine.game.events;
     const version = room.variant === "riichi" ? 2 : 3;
@@ -660,6 +673,21 @@ export class OnlineTables {
     id: string,
     body: Record<string, unknown>,
   ) {
+    if (body.american !== undefined) {
+      const room = await lockRoom(db, id);
+      const seats = await seatsOf(db, id);
+      const me = member(seats, actor);
+      const journal = room.journal?.american;
+      if (room.variant !== "american" || room.state !== "playing" || !journal || me.covered
+          || (me.controller !== null && (body.client !== me.controller || body.generation !== me.generation))
+          || body.revision !== journal.steps.length) return fail("Decision has changed", 409);
+      const now = await dbTime(db);
+      if (journal.deadline !== null && now >= journal.deadline) return fail("Decision expired", 409);
+      const match = new AmericanOnlineMatch(journal);
+      if (!match.accept(me.seat, body.american)) return fail("Unavailable choice", 422);
+      await this.advance(db, room, seats, now, match);
+      return { accepted: body.revision };
+    }
     const token = uuid(body.actionId);
     if (
       body.version !== 1 ||
@@ -684,6 +712,7 @@ export class OnlineTables {
     const j = room.journal;
     if (
       room.state !== "playing" ||
+      room.variant === "american" ||
       !j ||
       me.covered ||
       (me.controller !== null &&
@@ -812,8 +841,21 @@ export class OnlineTables {
     this.cache.delete(room.id);
   }
 
-  private async advance(db: Db, room: Room, seats: Seat[], now: number) {
+  private async advance(db: Db, room: Room, seats: Seat[], now: number, american?: AmericanOnlineMatch) {
     const j = room.journal!;
+    if (j.american) {
+      const match = american ?? new AmericanOnlineMatch(j.american);
+      const timer = PACE_CLOCK[room.pace];
+      match.advance(new Set(seats.filter((s) => !s.player || s.covered).map((s) => s.seat)),
+        now, timer ? timer.base + timer.reserve : null);
+      const finished = match.game.phase === "finished";
+      await db.query(
+        "UPDATE online_rooms SET journal=$2,due_at=$3,state=$4 WHERE id=$1",
+        [room.id, j, j.american.deadline === null ? null : new Date(j.american.deadline), finished ? "finished" : "playing"],
+      );
+      if (finished) await db.query("UPDATE online_seats SET live_busy=false WHERE room=$1", [room.id]);
+      return;
+    }
     const engine = this.engine(room);
     // Both timed paces (Live 5+20, Relaxed 10+40) run deadlines and
     // bot cover; correspondence never does.

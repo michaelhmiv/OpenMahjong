@@ -1458,7 +1458,7 @@ function innerHtmlFragments(html) {
  */
 function extractPracticeCard() {
   const card = JSON.parse(
-    readFileSync(resolve(WEB, "src/education/practice-card.json"), "utf8"),
+    readFileSync(resolve(WEB, "../engine/src/american/practice-card.json"), "utf8"),
   ).card;
   const file = "src/education/practice-card.json";
   const put = (key, value) => {
