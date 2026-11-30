@@ -5,6 +5,11 @@
  * offline fallback; nothing here talks to the network.
  */
 
+import {
+  DEFAULT_BOT_DIFFICULTY,
+  normalizeBotDifficulty,
+  type BotDifficulty,
+} from "@openmahjong/ai";
 import type { GameLength } from "@openmahjong/engine";
 import type { GameRecord } from "./api.js";
 import type { SavedGame } from "./runner.js";
@@ -23,6 +28,8 @@ export interface Settings {
    *  during CPU games. A pre-game choice on the landing, the same
    *  switch in Settings and in the in-game menu — one setting. */
   guided: boolean;
+  /** Selectable CPU opponent difficulty (#119). Defaults to "strong". */
+  botDifficulty?: BotDifficulty;
 }
 
 const SETTINGS_KEY = "openmahjong.settings.v1";
@@ -42,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   largeTiles: false,
   lastLength: "south",
   guided: false,
+  botDifficulty: DEFAULT_BOT_DIFFICULTY,
 };
 
 function readJson<T>(key: string): T | null {
@@ -70,6 +78,7 @@ export function loadSettings(): Settings {
     largeTiles: typeof saved.largeTiles === "boolean" ? saved.largeTiles : DEFAULT_SETTINGS.largeTiles,
     lastLength: saved.lastLength === "east" || saved.lastLength === "south" ? saved.lastLength : DEFAULT_SETTINGS.lastLength,
     guided: typeof saved.guided === "boolean" ? saved.guided : DEFAULT_SETTINGS.guided,
+    botDifficulty: normalizeBotDifficulty(saved.botDifficulty),
   };
 }
 

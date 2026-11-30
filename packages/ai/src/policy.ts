@@ -1,13 +1,15 @@
 /**
- * The slice-1 AI opponent (brief §6): one solid level, three layers in
- * priority order — efficiency core, hand-value judgment, basic defense.
+ * The slice-1 AI opponent (brief §6): three layers in priority order —
+ * efficiency core, hand-value judgment, basic defense — now parameterized
+ * by selectable difficulty profiles (#119) while keeping the default
+ * "strong" level bit-for-bit identical to the shipped baseline.
  *
  * The policy is a pure function of the engine's public `PlayerView` plus
  * the decision context the engine hands it. It imports only view/action
  * types from the engine (enforced by test/hidden-state.test.ts): it
  * cannot see other hands, the wall, or any game internals. It uses no
- * randomness — ties break by fixed rules — so a game driven by this
- * policy is deterministic from its seed, like everything else here.
+ * unseeded randomness — ties break by fixed rules or public-view hashes —
+ * so a game driven by this policy is deterministic from its seed.
  *
  * The ~600–900 ms human-ish cadence from §6 is presentation: the client
  * delays applying actions. This module only computes, in <50 ms.
@@ -20,7 +22,6 @@ import {
   type CallContext,
   type PlayerView,
   type Policy,
-  type Tile,
   type TurnAction,
   type TurnContext,
 } from "@openmahjong/engine";
@@ -41,13 +42,21 @@ import {
   ukeireFast,
 } from "./analysis.js";
 import { riichiThreats, visibleCounts } from "./danger.js";
+import {
+  BOT_DIFFICULTY_PROFILES,
+  normalizeBotDifficulty,
+  type BotPolicyOptions,
+} from "./difficulty.js";
 
 
 // ---------------------------------------------------------------------------
 // The policy
 // ---------------------------------------------------------------------------
 
-export function createAiPolicy(): Policy {
+export function createAiPolicy(options: BotPolicyOptions = {}): Policy {
+  const difficulty = normalizeBotDifficulty(options.difficulty);
+  const profile = BOT_DIFFICULTY_PROFILES[difficulty];
+
   // Current contexts explicitly identify pon/kan and chi stages. Keep
   // the old repeat-ask inference only for callers supplying the v1
   // context shape. Versioned new-game decisions do not depend on it.
@@ -105,15 +114,19 @@ export function createAiPolicy(): Policy {
       // player a chankan chance while our own hand is not ready.
       if (ctx.shouminkanOptions.length > 0) {
         const threats = riichiThreats(view);
-        if (threats.length === 0 || shantenFast(counts, melds) <= 0) {
+        if (
+          profile.defenseMode === "none" ||
+          threats.length === 0 ||
+          shantenFast(counts, melds) <= 0
+        ) {
           return { type: "shouminkan", tileType: ctx.shouminkanOptions[0]! };
         }
       }
 
-      const candidates = evaluateDiscards(view, ctx);
-      const chosen = rankDiscardCandidates(view, ctx, candidates)[0]!;
+      const candidates = evaluateDiscards(view, ctx, { difficulty });
+      const chosen = rankDiscardCandidates(view, ctx, candidates, { difficulty })[0]!;
 
-      if (ctx.riichiDiscardIds.includes(chosen.tile.id) && shouldDeclareRiichi(view, chosen)) {
+      if (ctx.riichiDiscardIds.includes(chosen.tile.id) && shouldDeclareRiichi(view, chosen, { difficulty })) {
         return { type: "discard", tileId: chosen.tile.id, riichi: true };
       }
       return { type: "discard", tileId: chosen.tile.id };
@@ -147,9 +160,10 @@ export function createAiPolicy(): Policy {
       const shantenNow = shantenFast(counts, melds);
       const doraTypes = doraWeightsOf(view);
       const dora = valueProxy(view, counts, doraTypes);
+      const threats = riichiThreats(view);
 
       // Folding against riichi: do not open the hand to chase.
-      if (riichiThreats(view).length > 0 && shantenNow >= 2) {
+      if (profile.defenseMode !== "none" && threats.length > 0 && shantenNow >= 2) {
         return { type: "pass" };
       }
 
@@ -164,6 +178,9 @@ export function createAiPolicy(): Policy {
         const afterShanten = shantenFast(after, melds + 1);
         const yakuhai = isYakuhai(ctx.tile.type, view);
         if (afterShanten < shantenNow) {
+          if (profile.eagerCalls) {
+            return { type: "pon" };
+          }
           const closedPotential = melds === 0 && dora >= 2;
           if ((yakuhai || afterShanten <= 0 || melds > 0) && !(closedPotential && !yakuhai && afterShanten > 0)) {
             return { type: "pon" };
@@ -177,7 +194,12 @@ export function createAiPolicy(): Policy {
 
       // Daiminkan: only to complete a yakuhai triplet into a kan when it
       // reaches tenpai — an open kan is a big commitment for slice 1.
-      if (!chiPass && ctx.canKan && isYakuhai(ctx.tile.type, view)) {
+      if (
+        !chiPass &&
+        ctx.canKan &&
+        isYakuhai(ctx.tile.type, view) &&
+        !(profile.strictClosedDiscipline && threats.length > 0)
+      ) {
         const after = [...counts];
         after[ctx.tile.type]! -= 3;
         if (shantenFast(after, melds + 1) <= 0) {
@@ -214,9 +236,15 @@ export function createAiPolicy(): Policy {
           }
         }
         if (bestOption !== null && bestShanten < shantenNow) {
+          if (profile.eagerCalls) {
+            return { type: "chi", tileIds: bestOption };
+          }
           const tanyaoShaped =
             view.hand.every((t) => !isTerminalOrHonor(t.type)) &&
             !isTerminalOrHonor(ctx.tile.type);
+          if (profile.strictClosedDiscipline && melds === 0 && dora >= 2 && bestShanten > 0 && !tanyaoShaped) {
+            return { type: "pass" };
+          }
           if (bestShanten <= 1 || melds > 0 || tanyaoShaped) {
             return { type: "chi", tileIds: bestOption };
           }
