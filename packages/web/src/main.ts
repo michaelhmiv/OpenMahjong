@@ -1,6 +1,8 @@
 import { App } from "./app.js";
 import { applyLocaleDocumentTags, getCurrentLocale, initI18n } from "./i18n/index.js";
 import { initAnalytics } from "./analytics.js";
+import { applyOrientationLock, DEFAULT_ORIENTATION_MODE } from "./native-ux.js";
+import { loadSettings } from "./settings.js";
 import "./styles.css";
 import "./learning.css";
 import "./tools.css";
@@ -14,6 +16,7 @@ import "./compact.css";
 /* Analyze (brief-analyze-v1) loads last: its board panels reuse the
    shipped board-review grammar on the medium tokens. */
 import "./analyze.css";
+import "./native-ux.css";
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing #app root element");
@@ -25,6 +28,7 @@ if (!root) throw new Error("Missing #app root element");
 // exactly as before.
 initI18n();
 applyLocaleDocumentTags(getCurrentLocale());
+void applyOrientationLock(loadSettings().orientationLock ?? DEFAULT_ORIENTATION_MODE);
 try {
 const returnRoute = sessionStorage.getItem("om-online-return");
 if (!location.hash && returnRoute && /^#\/(online$|join\/[\w-]+$|match\/[\w-]+$)/.test(returnRoute)) {
