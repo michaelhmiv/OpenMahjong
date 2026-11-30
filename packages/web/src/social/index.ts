@@ -28,3 +28,16 @@ export type {
   RoomMediaSessionState,
   RoomMediaTokenResponse,
 } from "./media-client.js";
+
+export {
+  mountRoomInviteCard,
+  mountRoomMediaBar,
+  mountVoiceSettingsPanel,
+  mountWinningHandSharePanel,
+} from "./social-ui.js";
+export type {
+  RoomInviteCardOptions,
+  RoomMediaBarOptions,
+  VoiceSettingsPanelOptions,
+  WinningHandShareOptions,
+} from "./social-ui.js";
