@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2026-11-21T01:52:19.869Z",
+    "generatedAt": "2026-11-30T16:31:46.875Z",
     "generatedBy": "scripts/i18n-coverage.mjs --write-baseline",
     "note": "Snapshot (owner ruling Nov 19, 2026: SHIP NOW, community reviews later). Every shipped key is the baseline, so the release gate measures only keys that change AFTER this snapshot. A key missing from a locale is snapshotted at its English hash — its shipped rendering is the English fallback (e.g. the 'Improve this translation' link, design §1.1). A stale entry is NOT snapshotted and counts as new/changed immediately. This is the one-time waiver for the initial machine-translation ship; it does not exempt later changes."
   },
@@ -4120,6 +4120,7 @@
       "ui.app.sign-in-with-apple": "396d40caca74206aee484fdcffd4fff758c6f9772a17724388e815b72fe31fd1",
       "ui.app.sign-in-with-google": "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
       "ui.app.sign-out": "48f0d3d397d49f135f116d947a805b49f084f637154a8e9913e7233a11dc16a0",
+      "ui.app.signed-in-with-apple": "0db6da7af3e2439952611303f529b686b7d8db6adc2f841ce5dcd49ba403a5f2",
       "ui.app.signed-in-with-google": "e324eb192b9398739f08df2ebcf3db000d357adb3274af21522e578d423c10f7",
       "ui.app.solo": "a6db480094950db2d05e772472f669cdee70c7fe22fe107a3cb97891424bbd19",
       "ui.app.sort": "bec69036aa27e7fab7d44cad3909477b76631c39ba46fd7841ea71aae7e5a735",
@@ -8369,6 +8370,7 @@
       "ui.app.sign-in-with-apple": "396d40caca74206aee484fdcffd4fff758c6f9772a17724388e815b72fe31fd1",
       "ui.app.sign-in-with-google": "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
       "ui.app.sign-out": "48f0d3d397d49f135f116d947a805b49f084f637154a8e9913e7233a11dc16a0",
+      "ui.app.signed-in-with-apple": "0db6da7af3e2439952611303f529b686b7d8db6adc2f841ce5dcd49ba403a5f2",
       "ui.app.signed-in-with-google": "e324eb192b9398739f08df2ebcf3db000d357adb3274af21522e578d423c10f7",
       "ui.app.solo": "a6db480094950db2d05e772472f669cdee70c7fe22fe107a3cb97891424bbd19",
       "ui.app.sort": "bec69036aa27e7fab7d44cad3909477b76631c39ba46fd7841ea71aae7e5a735",
@@ -12618,6 +12620,7 @@
       "ui.app.sign-in-with-apple": "396d40caca74206aee484fdcffd4fff758c6f9772a17724388e815b72fe31fd1",
       "ui.app.sign-in-with-google": "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
       "ui.app.sign-out": "48f0d3d397d49f135f116d947a805b49f084f637154a8e9913e7233a11dc16a0",
+      "ui.app.signed-in-with-apple": "0db6da7af3e2439952611303f529b686b7d8db6adc2f841ce5dcd49ba403a5f2",
       "ui.app.signed-in-with-google": "e324eb192b9398739f08df2ebcf3db000d357adb3274af21522e578d423c10f7",
       "ui.app.solo": "a6db480094950db2d05e772472f669cdee70c7fe22fe107a3cb97891424bbd19",
       "ui.app.sort": "bec69036aa27e7fab7d44cad3909477b76631c39ba46fd7841ea71aae7e5a735",
@@ -16867,6 +16870,7 @@
       "ui.app.sign-in-with-apple": "396d40caca74206aee484fdcffd4fff758c6f9772a17724388e815b72fe31fd1",
       "ui.app.sign-in-with-google": "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
       "ui.app.sign-out": "48f0d3d397d49f135f116d947a805b49f084f637154a8e9913e7233a11dc16a0",
+      "ui.app.signed-in-with-apple": "0db6da7af3e2439952611303f529b686b7d8db6adc2f841ce5dcd49ba403a5f2",
       "ui.app.signed-in-with-google": "e324eb192b9398739f08df2ebcf3db000d357adb3274af21522e578d423c10f7",
       "ui.app.solo": "a6db480094950db2d05e772472f669cdee70c7fe22fe107a3cb97891424bbd19",
       "ui.app.sort": "bec69036aa27e7fab7d44cad3909477b76631c39ba46fd7841ea71aae7e5a735",
@@ -21116,6 +21120,7 @@
       "ui.app.sign-in-with-apple": "396d40caca74206aee484fdcffd4fff758c6f9772a17724388e815b72fe31fd1",
       "ui.app.sign-in-with-google": "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
       "ui.app.sign-out": "48f0d3d397d49f135f116d947a805b49f084f637154a8e9913e7233a11dc16a0",
+      "ui.app.signed-in-with-apple": "0db6da7af3e2439952611303f529b686b7d8db6adc2f841ce5dcd49ba403a5f2",
       "ui.app.signed-in-with-google": "e324eb192b9398739f08df2ebcf3db000d357adb3274af21522e578d423c10f7",
       "ui.app.solo": "a6db480094950db2d05e772472f669cdee70c7fe22fe107a3cb97891424bbd19",
       "ui.app.sort": "bec69036aa27e7fab7d44cad3909477b76631c39ba46fd7841ea71aae7e5a735",

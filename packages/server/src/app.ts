@@ -40,6 +40,7 @@ import type {
   User,
   GameVariant,
 } from "./store.js";
+import { providerForUser } from "./store.js";
 import { ValidationError, validateGame, validateGameList, validateResume, validateSettings, validatedGameId } from "./validate.js";
 
 import type { OnlineHttp } from "./online/http.js";
@@ -200,7 +201,18 @@ export function createApp(deps: AppDeps): (
   // -- auth routes --------------------------------------------------------
 
   function userJson(user: User): Record<string, unknown> {
-    return { id: user.id, name: user.name, avatarUrl: user.avatarUrl };
+    // `provider` is additive (iOS step 3c): derived from the identity
+    // column the account carries, so the account UI can name the
+    // actual provider. /api/me loads the user via getUserById, which
+    // carries the full column set, so the derivation is exact there;
+    // the native sign-in responses share this serializer and their
+    // upserts likewise return the identity column they wrote.
+    return {
+      id: user.id,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      provider: providerForUser(user),
+    };
   }
 
   /** The one session-issuance path, shared by web and native sign-in. */

@@ -222,11 +222,13 @@ describe("sessions (B2)", () => {
     const { cookie } = await signIn(ctx);
     const res = await fetch(`${ctx.base}/api/me`, { headers: { cookie } });
     const body = (await res.json()) as {
-      user: { name: string; avatarUrl: string | null };
+      user: { name: string; avatarUrl: string | null; provider: string | null };
       csrfToken: string;
     };
     expect(body.user.name).toBe("Alice A");
     expect(body.user.avatarUrl).toBe("https://example.com/alice.png");
+    // The web cookie flow is a Google account (step 3c provider field).
+    expect(body.user.provider).toBe("google");
     expect(typeof body.csrfToken).toBe("string");
     expect(body.csrfToken.length).toBeGreaterThan(20);
 

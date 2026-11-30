@@ -21,6 +21,23 @@ export interface User {
   createdAt: Date;
 }
 
+/** The identity provider an account belongs to. */
+export type AuthProvider = "google" | "apple";
+
+/**
+ * Derive an account's provider from the identity column it actually
+ * carries (iOS step 3c). Accounts are created with exactly one of
+ * googleSub / appleSub set — Apple and Google identities are separate
+ * accounts, never merged — so the checks never both fire in practice;
+ * googleSub is checked first only to keep the rule total. A record
+ * with neither (never produced by a sign-in path) yields null.
+ */
+export function providerForUser(user: User): AuthProvider | null {
+  if (user.googleSub) return "google";
+  if (user.appleSub) return "apple";
+  return null;
+}
+
 export interface Session {
   tokenHash: string;
   userId: string;

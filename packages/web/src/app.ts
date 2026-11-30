@@ -1810,7 +1810,12 @@ export class App {
       const who = h("div", {});
       who.append(
         h("div", { class: "lab" }, this.user.name),
-        h("div", { class: "note" }, tx("ui.app.signed-in-with-google", "Signed in with Google")),
+        // Name the provider the account actually belongs to (step
+        // 3c: /api/me carries it). A missing provider means a server
+        // older than 3c, which only ever had Google accounts.
+        h("div", { class: "note" }, this.user.provider === "apple"
+          ? tx("ui.app.signed-in-with-apple", "Signed in with Apple")
+          : tx("ui.app.signed-in-with-google", "Signed in with Google")),
       );
       acct.append(who);
       const outBtn = h("button", { class: "pillbtn ghost acctbtn" }, tx("ui.app.sign-out", "Sign out"));

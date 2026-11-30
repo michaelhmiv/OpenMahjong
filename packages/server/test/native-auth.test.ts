@@ -180,7 +180,12 @@ async function postNative(
 interface NativeSessionBody {
   token: string;
   csrfToken: string;
-  user: { id: string; name: string; avatarUrl: string | null };
+  user: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    provider: string | null;
+  };
 }
 
 // -- Google native ---------------------------------------------------------
@@ -441,6 +446,48 @@ describe("POST /auth/apple/native", () => {
       fullName: { givenName: "Alice", familyName: "A" },
     });
     expect(ctx.store.users.size).toBe(2);
+  });
+});
+
+// -- /api/me provider field (step 3c) ---------------------------------------
+
+describe("GET /api/me provider field", () => {
+  it("reports provider google for a Google account, in the sign-in body and on /api/me", async () => {
+    const ctx = await setup();
+    const res = await postNative(ctx, "/auth/google/native", {
+      idToken: "token-alice",
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as NativeSessionBody;
+    expect(body.user.provider).toBe("google");
+
+    const me = await fetch(`${ctx.base}/api/me`, {
+      headers: { authorization: `Bearer ${body.token}` },
+    });
+    const meBody = (await me.json()) as {
+      user: { provider: string | null };
+    };
+    expect(meBody.user.provider).toBe("google");
+  });
+
+  it("reports provider apple for an Apple account, in the sign-in body and on /api/me", async () => {
+    const ctx = await setup();
+    const res = await postNative(ctx, "/auth/apple/native", {
+      idToken: appleFixture.sign(appleFixture.claims()),
+      nonce: RAW_NONCE,
+      fullName: { givenName: "Grace", familyName: "Hopper" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as NativeSessionBody;
+    expect(body.user.provider).toBe("apple");
+
+    const me = await fetch(`${ctx.base}/api/me`, {
+      headers: { authorization: `Bearer ${body.token}` },
+    });
+    const meBody = (await me.json()) as {
+      user: { provider: string | null };
+    };
+    expect(meBody.user.provider).toBe("apple");
   });
 });
 

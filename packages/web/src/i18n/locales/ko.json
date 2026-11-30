@@ -39331,6 +39331,16 @@
       },
       "placeholders": []
     },
+    "ui.app.signed-in-with-apple": {
+      "value": "Apple로 로그인됨",
+      "hash": "0db6da7af3e2439952611303f529b686b7d8db6adc2f841ce5dcd49ba403a5f2",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1817
+      },
+      "placeholders": []
+    },
     "ui.app.signed-in-with-google": {
       "value": "Google로 로그인됨",
       "hash": "e324eb192b9398739f08df2ebcf3db000d357adb3274af21522e578d423c10f7",

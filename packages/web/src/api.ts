@@ -20,6 +20,12 @@ export interface ApiUser {
   readonly id?: string;
   readonly name: string;
   readonly avatarUrl?: string | null;
+  /**
+   * Which provider the account belongs to (server step 3c, derived
+   * from the account's identity column). Absent from servers older
+   * than 3c — those only ever had Google accounts.
+   */
+  readonly provider?: "google" | "apple" | null;
 }
 
 /** Per-game hand statistics for one finished game (see records.ts). */
