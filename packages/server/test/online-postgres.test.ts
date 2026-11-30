@@ -86,7 +86,7 @@ describe.skipIf(!url)("online ownership and recovery in PostgreSQL", () => {
     const archived = (await db.query("SELECT journal FROM online_rooms WHERE id=$1", [id])).rows[0].journal;
     expect(archived.rules).toEqual({ seed: "online-" + id, options: opened.tableOptions });
     expect(await view(owner, id, new OnlineTables(db))).toMatchObject({ tableOptions: opened.tableOptions });
-    const queued = await t.transaction((d) => t.create(d, owner, custom, "ranked"));
+    const queued = await t.transaction((d) => t.create(d, owner, { ...custom, length: "south" }, "ranked"));
     expect((await view(owner, queued.id)).tableOptions).toBeNull();
   });
 
