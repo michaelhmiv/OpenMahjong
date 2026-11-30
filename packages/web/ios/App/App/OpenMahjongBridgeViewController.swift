@@ -9,14 +9,14 @@ import UIKit
 /// `registerPluginType` is a no-op while auto-registration is on and
 /// there is no runtime subclass scan. First-party plugins compiled
 /// into the App target (OpenMahjongSecureSession,
-/// OpenMahjongAppleSignIn, OpenMahjongGoogleSignIn) must therefore be
-/// registered as instances once the bridge exists, which is what
-/// `capacitorDidLoad()` is for. SceneDelegate instantiates this
-/// subclass instead of a plain CAPBridgeViewController.
+/// OpenMahjongAppleSignIn, OpenMahjongGoogleSignIn, OpenMahjongAds)
+/// must therefore be registered as instances once the bridge exists,
+/// which is what `capacitorDidLoad()` is for. SceneDelegate
+/// instantiates this subclass instead of a plain
+/// CAPBridgeViewController.
 ///
-/// Any future App-target plugin (e.g. an ads bridge) registers here
-/// too — one registration point, so two slices never race to wire
-/// the same bridge.
+/// One registration point, so two slices never race to wire the same
+/// bridge.
 ///
 /// Cloned from Munch's MunchBridgeViewController.
 public class OpenMahjongBridgeViewController: CAPBridgeViewController {
@@ -25,5 +25,6 @@ public class OpenMahjongBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(OpenMahjongSecureSessionPlugin())
         bridge?.registerPluginInstance(OpenMahjongAppleSignInPlugin())
         bridge?.registerPluginInstance(OpenMahjongGoogleSignInPlugin())
+        bridge?.registerPluginInstance(OpenMahjongAdsPlugin())
     }
 }

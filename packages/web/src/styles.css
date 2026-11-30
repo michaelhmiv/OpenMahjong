@@ -151,6 +151,16 @@ header.bar .word { font-size: 12px; letter-spacing: 0.14em; color: var(--gold); 
 #screen-home .adslot { width: 320px; display: flex; flex-direction: column; margin-bottom: 16px; flex: 0 0 auto; }
 #screen-home .adlab { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--dim); line-height: 14px; height: 14px; margin-bottom: 6px; }
 #screen-home .adcreative { display: block; width: 320px; height: 50px; }
+/* Mobile AdMob banner slot (iOS step 5, src/mobile-ads.ts): the same
+   ad-block grammar as the AdSense slot — 11px "AD" label + 6px gap +
+   fixed 320x50 creative — as a stage sibling directly above
+   nav.tabbar, centred, flex-fixed so it can never grow. The element
+   is only created when ADMOB_CONFIG carries both ids; shipped empty,
+   nothing renders, nothing is reserved, and the shell is unchanged. */
+#stage .nadslot { width: 320px; display: flex; flex-direction: column; align-self: center; flex: 0 0 auto; padding-top: 8px; }
+#stage .nadslot[hidden] { display: none; }
+#stage .nadlab { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--dim); line-height: 14px; height: 14px; margin-bottom: 6px; }
+#stage .nadcreative { display: block; width: 320px; height: 50px; flex: 0 0 auto; }
 .avatar {
   width: 32px; height: 32px; border-radius: 50%; background: var(--gold);
   color: var(--on-gold); font-weight: 800; font-size: 15px;
