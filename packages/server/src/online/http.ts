@@ -3,6 +3,11 @@ import type { PoolClient } from "pg";
 import { hashToken, newToken, parseCookies } from "../auth.js";
 import { randomUUID } from "node:crypto";
 import { OnlineTables, fail, formatOf, uuid, type Player } from "./service.js";
+import {
+  createLiveKitMediaToken,
+  type MediaMode,
+  type MediaTokenConfig,
+} from "./media-token.js";
 
 type Account = {
   user: { id: string; name: string };
@@ -40,7 +45,10 @@ export class OnlineHttp {
     string,
     { since: number; count: number }
   >();
-  constructor(readonly tables: OnlineTables) {}
+  constructor(
+    readonly tables: OnlineTables,
+    private readonly mediaConfig: MediaTokenConfig | null = null,
+  ) {}
   private limit(key: string, maximum: number) {
     const now = Date.now();
     const current = this.requestRates.get(key);
@@ -271,6 +279,61 @@ export class OnlineHttp {
         await this.tables.transaction((db) =>
           this.tables.join(db, p, b.id, b.invite),
         ),
+      );
+      return;
+    }
+    const mediaMatch = /^rooms\/([\da-f-]{36})\/media-token$/.exec(route);
+    if (mediaMatch && method === "POST") {
+      this.limit("media/" + p.id, 30);
+      if (!this.mediaConfig) {
+        return fail(
+          "Table voice and video chat is not configured on this server",
+          503,
+        );
+      }
+      const roomId = uuid(mediaMatch[1]!);
+      const mode: MediaMode =
+        b.mode === "audio-video" ? "audio-video" : "audio";
+      const membership = (
+        await this.tables.db.query<{
+          origin: string;
+          pace: string;
+          state: string;
+          seat: number;
+          media_enabled: boolean;
+          media_epoch: number;
+        }>(
+          `SELECT r.origin, r.pace, r.state, s.seat, r.media_enabled, r.media_epoch
+           FROM online_rooms r
+           JOIN online_seats s ON s.room = r.id
+           WHERE r.id = $1 AND s.player = $2 AND NOT s.covered`,
+          [roomId, p.id],
+        )
+      ).rows[0];
+      if (!membership) return fail("You are not seated at this table", 403);
+      if (
+        membership.origin !== "custom" ||
+        (membership.pace !== "live" && membership.pace !== "relaxed")
+      ) {
+        return fail(
+          "Voice and video chat is only available in live or relaxed custom rooms",
+          403,
+        );
+      }
+      if (membership.state !== "waiting" && membership.state !== "playing") {
+        return fail("This table is no longer active", 409);
+      }
+      if (!membership.media_enabled) return fail("Table media is disabled", 403);
+      json(
+        res,
+        createLiveKitMediaToken({ ...this.mediaConfig, ttlSeconds: 120 }, {
+          roomId,
+          roomEpoch: membership.media_epoch,
+          identity: p.id,
+          name: p.name,
+          seat: membership.seat,
+          mode,
+        }),
       );
       return;
     }

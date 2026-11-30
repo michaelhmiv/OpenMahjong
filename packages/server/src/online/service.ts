@@ -34,6 +34,8 @@ type Seat = {
 type Room = Format & {
   id: string;
   host: string | null;
+  media_enabled: boolean;
+  media_epoch: number;
   origin: "custom" | "ranked" | "friendly";
   state: string;
   invite: string | null;
@@ -318,6 +320,18 @@ export class OnlineTables {
     const room = await lockRoom(db, id);
     const seats = await seatsOf(db, id);
     const me = member(seats, actor.id);
+    if (kind === "media-enable" || kind === "media-disable") {
+      if (room.host !== actor.id || room.origin !== "custom" || me.covered
+          || (room.pace !== "live" && room.pace !== "relaxed")) return fail("Media host controls unavailable", 403);
+      if (room.state !== "waiting" && room.state !== "playing") return fail("Room is closed", 409);
+      await db.query(
+        `UPDATE online_rooms SET media_enabled=$2,
+           media_epoch=media_epoch+CASE WHEN $2 AND NOT media_enabled THEN 1 ELSE 0 END
+         WHERE id=$1`,
+        [room.id, kind === "media-enable"],
+      );
+      return { id };
+    }
     if (kind === "rematch" && room.state === "finished") {
       const next = (
         await db.query<{ id: string; state: string; open: boolean }>(
@@ -414,7 +428,7 @@ export class OnlineTables {
     const room =
       (
         await db.query<Room>(
-          `SELECT id,variant,length,pace,origin,state,host,listed,invite,result,rating_void_reason
+          `SELECT id,variant,length,pace,origin,state,host,listed,invite,result,rating_void_reason,media_enabled,media_epoch
       FROM online_rooms WHERE id=$1 FOR SHARE`,
           [uuid(id)],
         )
@@ -436,6 +450,8 @@ export class OnlineTables {
       length: room.length,
       pace: room.pace,
       origin: room.origin,
+      mediaEnabled: room.media_enabled && !me.covered && (room.state === "waiting" || room.state === "playing"),
+      mediaEpoch: room.media_epoch,
       state: room.state,
       host: room.host === actor,
       listed: room.listed,
