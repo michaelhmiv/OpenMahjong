@@ -22,6 +22,9 @@
 		51DF000000000000000000A6 /* OpenMahjongGoogleSignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51DF000000000000000000A5 /* OpenMahjongGoogleSignInPlugin.swift */; };
 		51DF000000000000000000A8 /* OpenMahjongBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51DF000000000000000000A7 /* OpenMahjongBridgeViewController.swift */; };
 		51DF000000000000000000B3 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 51DF000000000000000000B2 /* GoogleSignIn */; };
+		51E0000000000000000000C2 /* OpenMahjongAdsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51E0000000000000000000C1 /* OpenMahjongAdsPlugin.swift */; };
+		51E0000000000000000000C5 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 51E0000000000000000000C4 /* GoogleMobileAds */; };
+		51E0000000000000000000C8 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = 51E0000000000000000000C7 /* GoogleUserMessagingPlatform */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +44,7 @@
 		51DF000000000000000000A3 /* OpenMahjongAppleSignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMahjongAppleSignInPlugin.swift; sourceTree = "<group>"; };
 		51DF000000000000000000A5 /* OpenMahjongGoogleSignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMahjongGoogleSignInPlugin.swift; sourceTree = "<group>"; };
 		51DF000000000000000000A7 /* OpenMahjongBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMahjongBridgeViewController.swift; sourceTree = "<group>"; };
+		51E0000000000000000000C1 /* OpenMahjongAdsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMahjongAdsPlugin.swift; sourceTree = "<group>"; };
 		51DF000000000000000000A9 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -52,6 +56,8 @@
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
 				51DF000000000000000000B3 /* GoogleSignIn in Frameworks */,
+				51E0000000000000000000C5 /* GoogleMobileAds in Frameworks */,
+				51E0000000000000000000C8 /* GoogleUserMessagingPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -98,6 +104,7 @@
 				51DF000000000000000000A3 /* OpenMahjongAppleSignInPlugin.swift */,
 				51DF000000000000000000A5 /* OpenMahjongGoogleSignInPlugin.swift */,
 				51DF000000000000000000A7 /* OpenMahjongBridgeViewController.swift */,
+				51E0000000000000000000C1 /* OpenMahjongAdsPlugin.swift */,
 				51DF000000000000000000A9 /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -132,6 +139,8 @@
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
 				51DF000000000000000000B2 /* GoogleSignIn */,
+				51E0000000000000000000C4 /* GoogleMobileAds */,
+				51E0000000000000000000C7 /* GoogleUserMessagingPlatform */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -187,6 +196,8 @@
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
 				51DF000000000000000000B1 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				51E0000000000000000000C3 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				51E0000000000000000000C6 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -232,6 +243,7 @@
 				51DF000000000000000000A4 /* OpenMahjongAppleSignInPlugin.swift in Sources */,
 				51DF000000000000000000A6 /* OpenMahjongGoogleSignInPlugin.swift in Sources */,
 				51DF000000000000000000A8 /* OpenMahjongBridgeViewController.swift in Sources */,
+				51E0000000000000000000C2 /* OpenMahjongAdsPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -524,6 +536,22 @@
 				minimumVersion = 9.0.0;
 			};
 		};
+		51E0000000000000000000C3 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = exactVersion;
+				version = 13.11.0;
+			};
+		};
+		51E0000000000000000000C6 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -543,6 +571,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 51DF000000000000000000B1 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
+		};
+		51E0000000000000000000C4 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 51E0000000000000000000C3 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+		51E0000000000000000000C7 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 51E0000000000000000000C6 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
+			productName = GoogleUserMessagingPlatform;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

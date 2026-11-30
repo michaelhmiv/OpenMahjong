@@ -152,6 +152,7 @@ function suitedWaitRun(counts: readonly number[], type: TileType): boolean {
 }
 import { tileInfo } from "./tile-info.js";
 import { adSlotEl } from "./ads.js";
+import { mobileBannerSlotEl, syncMobileBanner } from "./mobile-ads.js";
 import {
   trackGameFinished,
   trackGameStarted,
@@ -808,6 +809,12 @@ export class App {
     this.fit();
     window.addEventListener("resize", () => this.fit());
     window.visualViewport?.addEventListener("resize", () => this.fit());
+    // Keep a live mobile banner glued to its slot across resizes
+    // (inert while dark: the sync fails closed, and off-shell it
+    // returns immediately).
+    window.addEventListener("resize", () => {
+      void syncMobileBanner({ slot: this.adBannerSlot, onPlayRoot: this.currentScreen === "home" });
+    });
     this.applyTheme();
     this.renderPlay();
     // Browser history survives reload; the in-memory runner does not.
@@ -850,6 +857,9 @@ export class App {
   private screens = new Map<ScreenName, HTMLElement>();
   private tableEl!: HTMLElement;
   private tabbar!: HTMLElement;
+  /** Mobile AdMob banner mount (step 5). Null while ADMOB_CONFIG is
+   *  empty — the shipped shell has no element and reserves no space. */
+  private adBannerSlot: HTMLElement | null = null;
   private tabBtns: HTMLButtonElement[] = [];
   /** The tab root a drilled-in screen returns to. */
   private lastRoot: TabRoot = "home";
@@ -885,6 +895,17 @@ export class App {
       this.tabbar.append(b);
     }
     this.stage.append(this.tabbar);
+    // Mobile AdMob banner mount (iOS step 5, shipped dark): a sibling
+    // element inserted into the stage directly before nav.tabbar —
+    // the brief's exact mount point — visible only while the Play
+    // (home) root is showing. mobileBannerSlotEl() returns null while
+    // ADMOB_CONFIG is empty, so the shipped build inserts nothing and
+    // reserves nothing: the Play layout is pixel-identical to the web.
+    this.adBannerSlot = mobileBannerSlotEl();
+    if (this.adBannerSlot) {
+      this.adBannerSlot.hidden = true;
+      this.stage.insertBefore(this.adBannerSlot, this.tabbar);
+    }
     this.buildTextScreens();
     this.installSwipeBack();
   }
@@ -944,6 +965,12 @@ export class App {
     const isRoot = (TAB_ROOTS as readonly string[]).includes(name);
     if (isRoot) this.lastRoot = name as TabRoot;
     this.tabbar.hidden = !isRoot;
+    // The banner mount follows the tab bar's visibility law narrowed
+    // to the Play root only: hidden on every other root and wherever
+    // the tab bar is hidden. While dark the slot is null and the
+    // native sync fails closed (see mobile-ads.ts).
+    if (this.adBannerSlot) this.adBannerSlot.hidden = name !== "home";
+    void syncMobileBanner({ slot: this.adBannerSlot, onPlayRoot: name === "home" });
     for (const b of this.tabBtns) {
       const on = b.dataset["tab"] === name;
       b.classList.toggle("on", on);

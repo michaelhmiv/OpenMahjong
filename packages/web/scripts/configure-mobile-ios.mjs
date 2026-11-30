@@ -25,12 +25,13 @@ const mobileDir = join(webDir, "mobile");
 
 // --- First-party plugin copy step ------------------------------------
 // Step 3b (native sign-in): the three sign-in plugins plus the bridge
-// view controller that registers them. Later steps extend THIS list
-// (the ads plugin follows the same pattern).
+// view controller that registers them. Step 5 adds the AdMob plugin
+// on the same pattern.
 const firstPartyPluginFiles = [
     "OpenMahjongGoogleSignInPlugin.swift",
     "OpenMahjongAppleSignInPlugin.swift",
     "OpenMahjongSecureSessionPlugin.swift",
+    "OpenMahjongAdsPlugin.swift",
     "OpenMahjongBridgeViewController.swift",
 ];
 for (const file of firstPartyPluginFiles) {
@@ -48,6 +49,14 @@ const bridgeContracts = [
     ["OpenMahjongBridgeViewController.swift", "registerPluginInstance(OpenMahjongSecureSessionPlugin())"],
     ["OpenMahjongBridgeViewController.swift", "registerPluginInstance(OpenMahjongAppleSignInPlugin())"],
     ["OpenMahjongBridgeViewController.swift", "registerPluginInstance(OpenMahjongGoogleSignInPlugin())"],
+    ["OpenMahjongBridgeViewController.swift", "registerPluginInstance(OpenMahjongAdsPlugin())"],
+    // AdMob plugin (step 5): bridge name, the non-personalized pin,
+    // and the receipt-gated unit selection are load-bearing — a
+    // plugin that loses any of them fails the lane here.
+    ["OpenMahjongAdsPlugin.swift", 'public let jsName = "OpenMahjongAds"'],
+    ["OpenMahjongAdsPlugin.swift", 'extras.additionalParameters = ["npa": "1"]'],
+    ["OpenMahjongAdsPlugin.swift", '"sandboxReceipt"'],
+    ["OpenMahjongAdsPlugin.swift", "ca-app-pub-3940256099942544/2934735716"],
 ];
 for (const [file, needle] of bridgeContracts) {
     const source = await readFile(join(appDir, file), "utf8");
@@ -276,6 +285,47 @@ if (iosClientId) {
     urlSchemeNote = `Google URL scheme verified (${reversed})`;
 }
 
+// --- AdMob wiring (step 5, shipped dark) ------------------------------
+// Verify, never rewrite (Munch pattern): the plugin's App-target
+// membership, the GoogleMobileAds + UserMessagingPlatform SPM
+// packages/products, and the Info.plist ads keys are committed
+// project state; a missing piece fails the lane. The plist app ID
+// must be Google's official SAMPLE app ID while no real AdMob app
+// exists — any other value here means someone wired a real (or
+// invented) ID ahead of the post-listing link step.
+for (const required of [
+    "OpenMahjongAdsPlugin.swift",
+    "googleads/swift-package-manager-google-mobile-ads.git",
+    "googleads/swift-package-manager-google-user-messaging-platform.git",
+    "productName = GoogleMobileAds;",
+    "productName = GoogleUserMessagingPlatform;",
+    "version = 13.11.0;",
+]) {
+    if (!project.includes(required)) {
+        throw new Error(
+            `project.pbxproj is missing AdMob wiring: ${required}`,
+        );
+    }
+}
+for (const required of [
+    "<key>GADApplicationIdentifier</key>",
+    "<string>ca-app-pub-3940256099942544~1458002511</string>",
+    "<key>NSUserTrackingUsageDescription</key>",
+    "only requests non-personalized ads",
+    "<key>SKAdNetworkItems</key>",
+    "<string>cstr6suwn9.skadnetwork</string>",
+]) {
+    if (!infoPlist.includes(required)) {
+        throw new Error(`Info.plist is missing AdMob wiring: ${required}`);
+    }
+}
+const skAdNetworkCount = infoPlist.split(".skadnetwork").length - 1;
+if (skAdNetworkCount < 50) {
+    throw new Error(
+        `Info.plist SKAdNetworkItems is incomplete: ${skAdNetworkCount} identifiers, expected at least 50`,
+    );
+}
+
 console.log(
-    `Verified iOS shell wiring: export-compliance key (false), bundle ID app.openmahjong, 1024 app icon, AppUITests smoke target + shared scheme, Release manual signing (team R42LWFBXBH, Open Mahjong App Store CI profile); native sign-in: ${firstPartyPluginFiles.length} first-party plugin sources copied + bridge contracts, GoogleSignIn SPM package + product, Sign in with Apple entitlements; ${urlSchemeNote}`,
+    `Verified iOS shell wiring: export-compliance key (false), bundle ID app.openmahjong, 1024 app icon, AppUITests smoke target + shared scheme, Release manual signing (team R42LWFBXBH, Open Mahjong App Store CI profile); native sign-in: ${firstPartyPluginFiles.length} first-party plugin sources copied + bridge contracts, GoogleSignIn SPM package + product, Sign in with Apple entitlements; AdMob (dark): plugin copied + npa/receipt pins, GoogleMobileAds 13.11.0 + UMP SPM packages, sample app ID placeholder, ${skAdNetworkCount} SKAdNetwork items; ${urlSchemeNote}`,
 );
