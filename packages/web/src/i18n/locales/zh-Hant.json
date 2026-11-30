@@ -5,7 +5,7 @@
     "sourceLocale": "en",
     "generatedBy": "scripts/i18n-translate.mjs",
     "generatedAt": "2026-11-20T20:09:48.078Z",
-    "keyCount": 4254,
+    "keyCount": 4281,
     "model": "qwen/qwen-plus",
     "note": "Machine drafts, status draft throughout. No string here is approved and none ships: the release gate blocks any locale that is not 100% approved. Native-speaker review queue: ~/workspace/mahjong-prep/i18n-review-queue/."
   },
@@ -43971,6 +43971,281 @@
         "1"
       ],
       "dynamic": true
+    },
+    "roadmap.american.continue-pass": {
+      "value": "繼續換牌",
+      "hash": "fb503fb1f4bd6c403426703112c0caf0ed92d8f3b7c01e4fc4c45d4c907787cb",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1901
+      },
+      "placeholders": []
+    },
+    "roadmap.american.declare": {
+      "value": "宣告和牌",
+      "hash": "60ed906a8e9eb34547ff5783da284d1bbfe268fe43f5a8f52973f4bcf3d11132",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1906
+      },
+      "placeholders": []
+    },
+    "roadmap.american.expose": {
+      "value": "亮出 {0}",
+      "hash": "349b13a016a084a041d2a156422597ec4fd8f12be134df572ec48c3ab763ed0d",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1912
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "roadmap.american.finished": {
+      "value": "本局結束",
+      "hash": "60d421494ba65e8fa00a8f8fda4aa4120b12a561b2893b2eb53da41e8911005d",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1854
+      },
+      "placeholders": []
+    },
+    "roadmap.american.rematch": {
+      "value": "再來一局",
+      "hash": "a972619313f31faf4823a014b7e3de0a5995e3ddfb2a35d8167df942371fc260",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1920
+      },
+      "placeholders": []
+    },
+    "roadmap.american.select-three": {
+      "value": "選擇三張牌。",
+      "hash": "972030375273cc83f4ee39a6fefa6e996c4f69bf5fa4dc0aec101bf0edc4d512",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1895
+      },
+      "placeholders": []
+    },
+    "roadmap.american.stop-pass": {
+      "value": "停止換牌",
+      "hash": "6f54eefe3aafa6b5fca07bcd90ad439ea9a0e2ccd0ffe1c7d4f1e4021678aab5",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1903
+      },
+      "placeholders": []
+    },
+    "roadmap.american.submit-pass": {
+      "value": "提交換牌",
+      "hash": "a47564b199d2cf2b2f22be5c3543685549074d27bbf369f130ae6eab170f4d5f",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1893
+      },
+      "placeholders": []
+    },
+    "roadmap.american.swap": {
+      "value": "交換百搭牌",
+      "hash": "b6d26abdc617f8b719f06b6ab29c595c974ebabf5f554043a6130f5ced7ae646",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1916
+      },
+      "placeholders": []
+    },
+    "roadmap.assist.one-away": {
+      "value": "一向聽",
+      "hash": "8e875e7bdd69d7d658cd6f5e86b19e2fa6f803454e6fbd579254acdcbc2a9a4f",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2743
+      },
+      "placeholders": []
+    },
+    "roadmap.assist.ready": {
+      "value": "聽牌",
+      "hash": "5fa7aac5375c5815787fba3f49559f9b45b14023147ce0652803387974144e5f",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2743
+      },
+      "placeholders": []
+    },
+    "roadmap.media.disable": {
+      "value": "關閉牌桌語音",
+      "hash": "9a1d2d7b27a1d8cac157452a77939a544c88b229e5319283c9f245ec565cf5d6",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1794
+      },
+      "placeholders": []
+    },
+    "roadmap.media.enable": {
+      "value": "開啟牌桌語音",
+      "hash": "e888cd8486c1600a40c8512e6564049f257c72904eb2c86e296a6d4e4224648d",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 1795
+      },
+      "placeholders": []
+    },
+    "roadmap.mode.american": {
+      "value": "美式麻將",
+      "hash": "dcb054c82d4acf9f2c9cf68971e72f0956d23f1bb0c8dbea0893f8582577089c",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1237
+      },
+      "placeholders": []
+    },
+    "roadmap.mode.solitaire": {
+      "value": "麻將接龍",
+      "hash": "8d99126b59a9bf76ff6693ef4b7b66741e8fcdc082b2d0bcc9bbb982634247f2",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1235
+      },
+      "placeholders": []
+    },
+    "roadmap.native.auto": {
+      "value": "自動",
+      "hash": "0286249762f7c94349cdc0ba3bb2255baf9a80036e2193ead1d77696f888582f",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1999
+      },
+      "placeholders": []
+    },
+    "roadmap.native.haptics": {
+      "value": "觸覺回饋",
+      "hash": "153d8baf1c5f3908ed02bf29716a562e021ed84f7059f05fb28f3dd91f43d5b8",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2011
+      },
+      "placeholders": []
+    },
+    "roadmap.native.landscape": {
+      "value": "橫向",
+      "hash": "e658d3ae034a3dcf77eafffab7e7f78f5734e83eca41c698ed6e5fcc7e146a59",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2001
+      },
+      "placeholders": []
+    },
+    "roadmap.native.orientation": {
+      "value": "螢幕方向",
+      "hash": "7675ba9655d9d881d3a326dd1c933972d671d3d65f44987cd31bde5110c2be3a",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1997
+      },
+      "placeholders": []
+    },
+    "roadmap.native.portrait": {
+      "value": "直向",
+      "hash": "f71094c30160d155c9b29fd67e3b6f86ad254003a163da4c24d1f0061b0ed0ad",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2000
+      },
+      "placeholders": []
+    },
+    "roadmap.panama.select": {
+      "value": "換牌方向：{0} · 還需選擇 {1} 張",
+      "hash": "cc4e6b906029552fe8083a99e0801dcee8834f6d202353e6fb6f58865cd95c69",
+      "status": "draft",
+      "source": {
+        "file": "variant-table-ui.ts",
+        "line": 331
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "roadmap.room.rules": {
+      "value": "自訂房間規則",
+      "hash": "2a82f6ec25ac38a1b6123654079b0176581e3d52fe04a49a23146ccb5fa4f4d2",
+      "status": "draft",
+      "source": {
+        "file": "online.ts",
+        "line": 673
+      },
+      "placeholders": []
+    },
+    "roadmap.share.hand": {
+      "value": "分享和牌牌型",
+      "hash": "6ddde5afada477e7bc9dcb023f2081856384f7010289457081b7c2abcbea9bf9",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 5036
+      },
+      "placeholders": []
+    },
+    "roadmap.variant.british": {
+      "value": "英式麻將",
+      "hash": "aa9b5ee9992479d523c87919774770d96ff4837da2a18325019a86b8e444f7e0",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1159
+      },
+      "placeholders": []
+    },
+    "roadmap.variant.filipino": {
+      "value": "菲律賓麻將",
+      "hash": "e8a6062c5c37291ed3c80c0f2e0b035e27d014ed476d26cdca9ede7da0eb73af",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1161
+      },
+      "placeholders": []
+    },
+    "roadmap.variant.panama": {
+      "value": "巴拿馬麻將",
+      "hash": "c3668f581289444ea84763daf6c7b76d7bf6b48ffed85aaee68b7662f504f6a5",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1160
+      },
+      "placeholders": []
+    },
+    "roadmap.voice.skip": {
+      "value": "跳過播報",
+      "hash": "825a2a6e0433a3a9891a9fe3d1f7faf1f7804911d970d0a7b41f851237e8ca14",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2016
+      },
+      "placeholders": []
     }
   }
 }

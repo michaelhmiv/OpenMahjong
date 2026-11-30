@@ -1,3 +1,14 @@
+import { VoiceQueue } from "./voice.js";
+import { voiceForGameEvent } from "./table-voice.js";
+import type { GameEvent } from "@openmahjong/engine";
+import type { AmericanTile, JokerSwapOption, AmericanWinResult, HouseRulesConfig } from "@openmahjong/engine";
+import { DEFAULT_HOUSE_RULES } from "@openmahjong/engine";
+import { mountHouseRulesPanel } from "./table-options-ui.js";
+import { mountRoomInviteCard, mountRoomMediaBar } from "./social/social-ui.js";
+import { requestRoomMediaToken } from "./social/media-client.js";
+import type { TableMediaSession } from "./social/livekit-session.js";
+import { loadSettings } from "./settings.js";
+import { triggerHaptic } from "./native-ux.js";
 /**
  * Multiplayer UI v1 (approved renderings multiplayer-ui-v1, Michael
  * 2026-11-18; governing design skill: Impeccable). This module is a
@@ -62,7 +73,32 @@ type Lobby = {
   open: (Summary & { occupied: number; bots: number; host?: string | null })[];
   enabled: Record<string, boolean>;
 };
+type AmericanSnapshot = {
+  rack: AmericanTile[];
+  players: {
+    seat: number; rackCount: number; discards: AmericanTile[];
+    exposures: { tiles: AmericanTile[] }[];
+  }[];
+  phase: "charleston" | "playing" | "finished";
+  charleston: string;
+  turnStage: string;
+  turn: number;
+  lastDiscard: { seat: number; tile: AmericanTile } | null;
+  revision: number;
+  deadline: number | null;
+  canAct: boolean;
+  canWin: boolean;
+  claims: number[][];
+  legalJokerSwaps?: JokerSwapOption[];
+  wins: AmericanWinResult[];
+  wallRemaining: number;
+};
 type Snapshot = Summary & {
+  american?: AmericanSnapshot;
+  audioEvents?: (GameEvent & { id: string })[];
+  charleston?: { direction: string; remaining: number };
+  mediaEnabled?: boolean;
+  mediaEpoch?: number;
   host: boolean;
   generation: number;
   controlling: boolean;
@@ -108,6 +144,10 @@ const variants: Record<string, Labelled> = {
   "hong-kong": { key: "online.variant.hong-kong", label: "Hong Kong Old Style" },
   mcr: { key: "online.variant.mcr", label: "MCR" },
   taiwanese: { key: "online.variant.taiwanese", label: "Taiwanese" },
+  british: { key: "roadmap.variant.british", label: "British" },
+  panama: { key: "roadmap.variant.panama", label: "Panama" },
+  filipino: { key: "roadmap.variant.filipino", label: "Filipino" },
+  american: { key: "roadmap.mode.american", label: "American Mahjong" },
 };
 const lengths: Record<string, Labelled> = {
   east: { key: "online.length.east-only", label: "East only" },
@@ -278,6 +318,14 @@ export async function onlineApp(root: HTMLElement) {
   let selected: Format = { variant: "riichi", length: "east", pace: "live" },
     filter = "all";
   let reviewing = false;
+  const voiceQueue = new VoiceQueue();
+  let spokenRoom: string | null = null;
+  let spokenEvents = new Set<string>();
+  let houseRules = DEFAULT_HOUSE_RULES as HouseRulesConfig;
+  let mediaState: { key: string; container: HTMLElement; session: TableMediaSession | null; destroy(): void } | null = null;
+  let americanSelection = new Set<number>();
+  let americanRevision = "";
+  let americanBusy = false;
   /** Complete-record fetches for two-scope Analyze (issue #106),
    *  one per finished table, shared across results re-renders. */
   const analyzeFetch = new Map<string, Promise<unknown | null>>();
@@ -542,6 +590,7 @@ export async function onlineApp(root: HTMLElement) {
       ([v, l]) => [v, lab(l)],
     );
     const lengthOptions: [string, string][] =
+      selected.variant === "american" ? [["east", lengthName("east")]] :
       selected.variant === "riichi"
         ? [
             ["east", lengthName("east")],
@@ -588,14 +637,14 @@ export async function onlineApp(root: HTMLElement) {
       toRoom((await api<{ id: string }>(path, body)).id);
     const actions = el("div", "", "mp-actions");
     const duo = el("div", "", "mp-duo");
-    if (data.enabled.friendly)
+    if (selected.variant !== "american" && data.enabled.friendly)
       duo.append(
         button(tx("online.lobby.find-friendly", "Find Friendly game"), () =>
           enter("queue", { ...selected, mode: "friendly", acceptCustom }),
           "pillbtn primary",
         ),
       );
-    if (data.enabled.ranked)
+    if (selected.variant !== "american" && data.enabled.ranked)
       duo.append(
         button(
           me?.account
@@ -612,8 +661,21 @@ export async function onlineApp(root: HTMLElement) {
     actions.append(duo);
     if (data.enabled.custom) {
       const create = button(tx("online.lobby.create-room", "Create custom room"), () =>
-        enter("rooms", { ...selected }), "pillbtn mp-create");
+        enter("rooms", {
+          ...selected,
+          ...(selected.variant === "american" ? { length: "east" } : {}),
+          ...(selected.variant === "riichi" ? { houseRules } : {}),
+          ...(selected.variant !== "american" ? { botDifficulty: loadSettings().botDifficulty ?? "strong" } : {}),
+        }), "pillbtn mp-create");
       create.innerHTML = FRIENDS_ICON + `<span>${tx("online.lobby.create-room", "Create custom room")}</span>`;
+      if (selected.variant === "riichi") {
+        const panel = el("details", "", "roadmap-settings");
+        const heading = el("summary", tx("roadmap.room.rules", "Custom room house rules"));
+        const body = el("div");
+        mountHouseRulesPanel(body, { initial: houseRules, onChange: (value) => { houseRules = value; } });
+        panel.append(heading, body);
+        actions.append(panel);
+      }
       actions.append(create);
     }
     col.append(actions);
@@ -1028,6 +1090,9 @@ export async function onlineApp(root: HTMLElement) {
       copy.type = "button";
       copy.onclick = () => void navigator.clipboard.writeText(inviteUrl);
       inv.append(link, copy);
+      const qr = el("div");
+      mountRoomInviteCard(qr, { origin: location.origin, pathname: location.pathname, inviteCode: s.invite, qrSize: 144 });
+      inv.append(qr);
       content.append(inv);
       const toggle = el("div", "", "mp-toggle");
       toggle.style.paddingTop = "14px";
@@ -1040,7 +1105,7 @@ export async function onlineApp(root: HTMLElement) {
       const labEl = el("span", tx("online.waiting.offer-seats", "Offer seats in Friendly"), "lab");
       labEl.style.fontSize = "13.5px";
       toggle.append(labEl, sw);
-      content.append(toggle);
+      if (s.variant !== "american") content.append(toggle);
     }
     if (kind === "queue")
       content.append(
@@ -1163,6 +1228,10 @@ export async function onlineApp(root: HTMLElement) {
         ? tx("online.seat.you", "You")
         : (s.seats.find((p) => p.seat === seat)?.name ?? windName(seat));
     const move = async (index: number, actionId: string) => {
+      const selected = s.choices?.[index];
+      if (selected && selected.type !== "pass") {
+        void triggerHaptic(selected.type === "discard" ? "discard" : selected.type === "ron" || selected.type === "tsumo" ? "win" : "call", loadSettings().haptics);
+      }
       await api("matches/" + id + "/actions", {
         actionId,
         choice: index,
@@ -1706,6 +1775,154 @@ export async function onlineApp(root: HTMLElement) {
     });
   }
 
+  function stopMedia(): void {
+    const current = mediaState;
+    mediaState = null;
+    current?.destroy();
+    if (current?.session) void current.session.disconnect();
+  }
+
+  function attachMedia(screen: HTMLElement, s: Snapshot, action: (kind: string) => Promise<void>): void {
+    const eligible = s.origin === "custom" && s.pace !== "correspondence"
+      && (s.state === "waiting" || s.state === "playing");
+    if (!eligible) { stopMedia(); return; }
+    const target = screen.querySelector(".mp-sheet, .mp-scroll") ?? screen;
+    if (loadSettings().voice?.enabled) target.append(button(
+      tx("roadmap.voice.skip", "Skip announcement"), () => voiceQueue.skipCurrent(), "pillbtn ghost"));
+    if (s.host && !s.seats.find((seat) => seat.seat === s.seat)?.covered) {
+      target.append(button(s.mediaEnabled
+        ? tx("roadmap.media.disable", "Disable table voice")
+        : tx("roadmap.media.enable", "Enable table voice"),
+      () => action(s.mediaEnabled ? "media-disable" : "media-enable"), "pillbtn ghost"));
+    }
+    if (!s.mediaEnabled || !me) { stopMedia(); return; }
+    const key = [s.id, s.mediaEpoch].join(":");
+    if (mediaState?.key !== key) {
+      stopMedia();
+      const holder = el("div", "", "roadmap-media");
+      const controls = el("div"), tracks = el("div");
+      holder.append(controls, tracks);
+      const state: NonNullable<typeof mediaState> = { key, container: holder, session: null, destroy: () => controller.destroy() };
+      const controller = mountRoomMediaBar(controls, {
+        enabled: true, origin: s.origin, pace: s.pace, seats: s.seats.filter((seat) => seat.seat !== s.seat && !seat.bot),
+        onJoinMedia: async (mode) => {
+          const csrf = me?.csrf;
+          if (!csrf) throw new Error("Your online session has ended.");
+          const [grant, { connectTableMedia }] = await Promise.all([
+            requestRoomMediaToken(s.id, csrf, mode),
+            import("./social/livekit-session.js"),
+          ]);
+          const session = await connectTableMedia(grant, () => {
+            state.session = null;
+            controller.disconnected();
+          });
+          if (mediaState !== state) {
+            await session.disconnect();
+            throw new Error("The table has changed.");
+          }
+          state.session = session;
+          session.mount(tracks);
+        },
+        onLeaveMedia: () => { if (state.session) void state.session.disconnect(); },
+        onMicMuted: (muted) => state.session?.setMicMuted(muted),
+        onSeatMuted: (seat, muted) => state.session?.setSeatMuted(seat, muted),
+      });
+      mediaState = state;
+    }
+    target.append(mediaState.container);
+  }
+
+  function americanTileName(tile: AmericanTile): string {
+    if (tile.type === 35) return "Joker";
+    if (tile.type === 34) return "Flower";
+    if (tile.type >= 27) return tile.type < 31 ? windName(tile.type - 27) : ["Soap", "Green", "Red"][tile.type - 31]!;
+    return `${tile.type % 9 + 1}${["C", "D", "B"][Math.floor(tile.type / 9)]}`;
+  }
+
+  function americanRoom(s: Snapshot, action: (kind: string) => Promise<void>): HTMLElement {
+    const game = s.american!;
+    const key = [s.id, game.revision].join(":");
+    if (key !== americanRevision) {
+      americanRevision = key;
+      americanSelection = new Set();
+    }
+    const screen = el("section", "", "roadmap-mode");
+    screen.append(head(tx("roadmap.mode.american", "American Mahjong"), toLobby));
+    const body = el("div", "", "mp-scroll am-table-root");
+    screen.append(body);
+    const note = el("p", game.phase === "charleston" ? game.charleston.replaceAll("-", " ")
+      : game.phase === "finished" ? tx("roadmap.american.finished", "Hand finished")
+      : game.lastDiscard ? americanTileName(game.lastDiscard.tile) : "", "am-status");
+    note.setAttribute("role", "status");
+    currentError = note;
+    body.append(note);
+    for (const participant of game.players) {
+      const name = s.seats.find((seat) => seat.seat === participant.seat)?.name ?? "";
+      const groups = participant.exposures.map((group) => group.tiles.map(americanTileName).join(" ")).join(" | ");
+      const discards = participant.discards.slice(-6).map(americanTileName).join(" ");
+      body.append(el("p", [name, String(participant.rackCount), groups, discards].filter(Boolean).join(" · "), "am-seat-card"));
+    }
+    for (const win of game.wins) {
+      body.append(el("p", tx("online.lobby.game-format", "{0} · {1}", s.seats.find((seat) => seat.seat === win.winner)?.name ?? "", win.hand.notation), "am-status"));
+    }
+    async function send(choice: Record<string, unknown>): Promise<void> {
+      if (americanBusy) return;
+      americanBusy = true;
+      try {
+        await api("matches/" + s.id + "/actions", { american: choice, revision: game.revision, client, generation: s.generation });
+        await refreshRoom(s.id);
+      } finally { americanBusy = false; }
+    }
+    const actions = el("div", "", "am-actions");
+    const rack = el("div", "", "am-rack");
+    const selecting = game.phase === "charleston" && game.charleston !== "stop-vote";
+    for (const tile of game.rack) {
+      const control = button(americanTileName(tile), () => {
+        if (!selecting) return send({ type: "discard", id: tile.id });
+        if (americanSelection.has(tile.id)) americanSelection.delete(tile.id);
+        else if (americanSelection.size < 3) americanSelection.add(tile.id);
+        control.classList.toggle("selected", americanSelection.has(tile.id));
+        control.setAttribute("aria-pressed", String(americanSelection.has(tile.id)));
+      }, "am-tile" + (americanSelection.has(tile.id) ? " selected" : ""));
+      control.disabled = !game.canAct || (selecting ? tile.type === 35 : game.phase !== "playing" || game.turnStage !== "discard");
+      rack.append(control);
+    }
+    if (game.canAct && selecting) {
+      const blind = game.charleston === "first-left" || game.charleston === "second-right";
+      const courtesy = game.charleston === "courtesy-pass";
+      actions.append(button(tx("roadmap.american.submit-pass", "Submit pass"), async () => {
+        if (!blind && !courtesy && americanSelection.size !== 3) {
+          note.textContent = tx("roadmap.american.select-three", "Select three tiles.");
+          return;
+        }
+        await send({ type: "tiles", ids: [...americanSelection], blind: blind ? 3 - americanSelection.size : 0 });
+      }, "am-btn primary"));
+    } else if (game.canAct && game.phase === "charleston") {
+      actions.append(button(tx("roadmap.american.continue-pass", "Continue Charleston"),
+        () => send({ type: "vote", proceed: true }), "am-btn"),
+      button(tx("roadmap.american.stop-pass", "Stop Charleston"),
+        () => send({ type: "vote", proceed: false }), "am-btn"));
+    } else if (game.canAct && game.phase === "playing") {
+      if (game.canWin) actions.append(button(tx("roadmap.american.declare", "Declare Mahjong"),
+        () => send({ type: "mahjong" }), "am-btn primary"));
+      if (game.turnStage === "claims") {
+        actions.append(button(tx("online.action.pass", "Pass"), () => send({ type: "pass" }), "am-btn"));
+        for (const ids of game.claims) {
+          const shown = game.rack.filter((tile) => ids.includes(tile.id)).map(americanTileName).join(" ");
+          actions.append(button(tx("roadmap.american.expose", "Expose {0}", shown),
+            () => send({ type: "claim", ids }), "am-btn"));
+        }
+      } else for (const swap of game.legalJokerSwaps ?? []) {
+        actions.append(button(tx("roadmap.american.swap", "Swap Joker"),
+          () => send({ type: "swap", target: swap.targetSeat, exposure: swap.exposureIndex }), "am-btn"));
+      }
+    } else if (game.phase === "finished") {
+      actions.append(button(tx("roadmap.american.rematch", "Rematch"), () => action("rematch"), "am-btn"));
+    }
+    body.append(actions, rack);
+    return screen;
+  }
+
   async function refreshRoom(id: string) {
     const current = epoch;
     const data = await api<Snapshot>("matches/" + id + "?client=" + client);
@@ -1721,12 +1938,34 @@ export async function onlineApp(root: HTMLElement) {
     clearInterval(timer);
     clockDeadline = null;
     const id = s.id;
+    if (s.audioEvents) {
+      const settings = loadSettings();
+      voiceQueue.setLocale(document.documentElement.lang);
+      voiceQueue.setVerbosity(settings.voice ?? { enabled: false });
+      voiceQueue.setReducedMotion(settings.motion === "reduced");
+      if (spokenRoom !== id) {
+        spokenRoom = id;
+        spokenEvents = new Set(s.audioEvents.map((event) => event.id));
+      } else for (const event of s.audioEvents) {
+        if (spokenEvents.has(event.id)) continue;
+        spokenEvents.add(event.id);
+        const speaker = Number(event["seat"]);
+        const cue = voiceForGameEvent(event, speaker === s.seat ? "player"
+          : s.seats.find((seat) => seat.seat === speaker)?.bot ? "bot" : "opponent");
+        if (cue) voiceQueue.enqueue(cue);
+      }
+    }
     const prefix = "matches/" + id + "/room";
     const action = async (kind: string, seat?: number) => {
-      await api(prefix, { kind, seat });
+      const result = await api<{ id: string }>(prefix, { kind, seat });
+      if (result.id !== id) { toRoom(result.id); return; }
       await refreshRoom(id);
     };
-    if (s.state === "waiting") {
+    if (s.american) {
+      const screen = americanRoom(s, action);
+      showScreen(screen);
+      attachMedia(screen, s, action);
+    } else if (s.state === "waiting") {
       const screen = el("section");
       const backdrop = el("div");
       backdrop.className = "mp-backdrop";
@@ -1743,10 +1982,15 @@ export async function onlineApp(root: HTMLElement) {
         toLobby();
       };
       waitingSheet(screen, s, action, leave);
+      attachMedia(screen, s, action);
     } else if (s.state === "finished") {
+      stopMedia();
       showScreen(resultsScreen(s));
     } else if (s.state === "playing") {
-      showScreen(drawTable(s, id));
+      const screen = drawTable(s, id);
+      if (s.charleston) screen.prepend(el("p", tx("roadmap.panama.select", "Charleston {0} · select {1} more", s.charleston.direction, s.charleston.remaining), "am-status"));
+      showScreen(screen);
+      attachMedia(screen, s, action);
     } else {
       const screen = el("section");
       screen.append(head(tx("online.closed.title", "Table closed"), () => toLobby()));
@@ -1758,6 +2002,9 @@ export async function onlineApp(root: HTMLElement) {
   }
 
   async function route() {
+    stopMedia();
+    voiceQueue.clear();
+    spokenRoom = null;
     const current = ++epoch;
     reviewing = false;
     source?.close();

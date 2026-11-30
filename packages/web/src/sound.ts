@@ -1,9 +1,28 @@
 /**
- * Sound (brief §10): quiet tile clicks only — synthesized with WebAudio,
- * so there are no audio assets and no licensing surface. A soft click on
- * discard placement, a slightly firmer one on calls and the win. On by
- * default, one-tap mute on the table and in Settings. No music, no voices.
+ * Sound (brief §10) & Voice Accessibility (#118):
+ * - Quiet synthesized WebAudio tile clicks (`ClickSound`), on by default.
+ * - Optional spoken voice announcements (`VoiceQueue`) across the 5 shipped
+ *   locales with audio-sprite support and `speechSynthesis` fallback.
  */
+
+export {
+  DEFAULT_VOICE_VERBOSITY,
+  VOICE_BCP47,
+  VoiceQueue,
+  formatTileSpeech,
+  formatVoicePhrase,
+  normalizeVoiceLocale,
+  spriteKeyForEvent,
+} from "./voice.js";
+export type {
+  VoiceCallKind,
+  VoiceEvent,
+  VoiceLocale,
+  VoiceQueueOptions,
+  VoiceSpeaker,
+  VoiceSpritePack,
+  VoiceVerbosity,
+} from "./voice.js";
 
 export type ClickKind = "discard" | "call" | "win" | "draw";
 

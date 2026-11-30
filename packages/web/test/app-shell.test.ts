@@ -168,7 +168,7 @@ describe("app shell: Play variant picker (segment control)", () => {
   const checkedLabel = () =>
     segButtons().find((b) => b.getAttribute("aria-checked") === "true")?.textContent;
 
-  it("renders four radio segments with the real labels and no Play select", async () => {
+  it("renders the released variants as radio segments with the real labels and no Play select", async () => {
     new App(root);
     await settle();
     const group = root.querySelector("#screen-home .play-variant-seg");
@@ -179,14 +179,17 @@ describe("app shell: Play variant picker (segment control)", () => {
       "Hong Kong Old Style",
       "MCR",
       "Taiwanese",
+      "British",
+      "Panama",
+      "Filipino",
     ]);
     for (const b of segButtons()) expect(b.getAttribute("role")).toBe("radio");
     // The old native select is gone from the Play tab.
     expect(root.querySelector("#screen-home select.play-variant")).toBeNull();
     // Riichi starts selected, with the roving tabindex on it.
     expect(checkedLabel()).toBe("Riichi");
-    expect(segButtons().map((b) => b.classList.contains("on"))).toEqual([true, false, false, false]);
-    expect(segButtons().map((b) => b.tabIndex)).toEqual([0, -1, -1, -1]);
+    expect(segButtons().map((b) => b.classList.contains("on"))).toEqual([true, false, false, false, false, false, false]);
+    expect(segButtons().map((b) => b.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1]);
   });
 
   it("clicking a segment changes the variant and its downstream Play state", async () => {
@@ -195,7 +198,7 @@ describe("app shell: Play variant picker (segment control)", () => {
     segButtons()[2]!.click(); // MCR
     await settle();
     expect(checkedLabel()).toBe("MCR");
-    expect(segButtons().map((b) => b.tabIndex)).toEqual([-1, -1, 0, -1]);
+    expect(segButtons().map((b) => b.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1, -1]);
     // Downstream: the length seg switches to the variant lengths and
     // the motif caption follows the variant (Flowers, not Dora).
     const lengthSeg = root.querySelectorAll("#screen-home .seg:not(.play-variant-seg):not(.play-mode-seg) button");

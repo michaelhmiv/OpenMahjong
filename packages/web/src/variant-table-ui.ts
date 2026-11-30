@@ -53,6 +53,7 @@ export function mountVariantTable(
     onFinish: () => void;
     onReview: () => void;
     onSound?: (kind: ClickKind) => void;
+    onEvent?: (event: VariantRunner["events"][number]) => void;
     onSettings?: (settings: Partial<Settings>) => void;
     soundEnabled?: boolean;
     guided: boolean;
@@ -311,6 +312,7 @@ export function mountVariantTable(
       pending = runner.pending;
     if (
       pending?.kind === "turn" &&
+      !pending.context.charleston &&
       !playing &&
       guided &&
       analysisFor !== pending
@@ -324,6 +326,10 @@ export function mountVariantTable(
         tx("play.variant.v-0-you-1-points", `${WINDS[own.seatWind - 27]} · You · ${own.score.toLocaleString("en-US")} points`, WINDS[own.seatWind - 27], own.score.toLocaleString("en-US")),
       ),
     );
+    if (pending?.kind === "turn" && pending.context.charleston && !playing) {
+      const { direction, remaining } = pending.context.charleston;
+      hand.append(el("p", tx("roadmap.panama.select", "Charleston {0} · select {1} more", direction, remaining), "dim"));
+    }
     const grid = el("div", "", "variant-hand-grid");
     for (const id of [...own.handIds].sort(
       (a, b) => model.resolveTile(a).type - model.resolveTile(b).type || a - b,
@@ -575,6 +581,7 @@ export function mountVariantTable(
     while (cursor < runner.events.length && alive) {
       const event = runner.events[cursor++]!;
       model.apply(event, runner.chiHints.get(event.seq));
+      options.onEvent?.(event);
       if (event.type === "discard")
         soundEnabled && options.onSound?.("discard");
       else if (event.type === "call" || event.type === "kan")

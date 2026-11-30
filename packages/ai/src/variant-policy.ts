@@ -1,6 +1,7 @@
 import {
   mcrDistance,
   variantAdapter,
+  pickPanamaPass,
   type CallAction,
   type CallContext,
   type PlayerView,
@@ -9,7 +10,14 @@ import {
   type TurnContext,
   type VariantPublicView,
 } from "@openmahjong/engine";
+import { regionalDistance } from "./regional-distance.js";
 import { shantenStandardFast, shantenTaiwaneseFast } from "./analysis.js";
+import {
+  deterministicViewHash,
+  weightedBeginnerChoice,
+  normalizeBotDifficulty,
+  type BotPolicyOptions,
+} from "./difficulty.js";
 
 export interface VariantDiscardFact {
   readonly tileId: number;
@@ -53,14 +61,15 @@ function distance(
       : shantenTaiwaneseFast(c, melds);
   if (melds) return standard;
   const terminals = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+  const regional = regionalDistance(view.variant, c);
   return view.winningSets === 4
     ? Math.min(
-        standard,
+        standard, regional,
         13 -
           terminals.filter((t) => c[t]! > 0).length -
           (terminals.some((t) => c[t]! >= 2) ? 1 : 0),
       )
-    : standard;
+    : Math.min(standard, regional);
 }
 export function evaluateVariantDiscards(publicView: PlayerView): VariantAdvice {
   const view = asVariantView(publicView),
@@ -94,7 +103,8 @@ export function evaluateVariantDiscards(publicView: PlayerView): VariantAdvice {
       const base = dist(c),
         improving: { type: number; copies: number }[] = [],
         waits: number[] = [];
-      for (let t = 0; t < 34; t++)
+      const tileTypes = view.variant === "filipino" ? 27 : 34;
+      for (let t = 0; t < tileTypes; t++)
         if (c[t]! < 4) {
           const copies = 4 - counts[t]! - visible[t]!;
           if (copies <= 0) continue;
@@ -160,10 +170,12 @@ export function evaluateVariantDiscards(publicView: PlayerView): VariantAdvice {
     options,
   };
 }
-export function createVariantPolicy(): Policy {
+export function createVariantPolicy(options: BotPolicyOptions = {}): Policy {
+  const difficulty = normalizeBotDifficulty(options.difficulty);
   return {
     turn(publicView: PlayerView, context: TurnContext): TurnAction {
       const view = asVariantView(publicView);
+      if (context.charleston) return { type: "discard", tileId: pickPanamaPass(view.hand)[0].id };
       if (context.canTsumo) return { type: "tsumo" };
       if (context.shouminkanOptions.length)
         return { type: "shouminkan", tileType: context.shouminkanOptions[0]! };
@@ -176,6 +188,35 @@ export function createVariantPolicy(): Policy {
           advice.recommendation.distance
         )
           return { type: "ankan", tileType: type };
+      }
+      if (difficulty === "expert" && advice.recommendation.distance === 0) {
+        const bestReady = [...advice.options]
+          .filter((o) => o.distance === 0)
+          .sort(
+            (a, b) =>
+              b.eligibleWaits.length - a.eligibleWaits.length ||
+              b.unseenImproving - a.unseenImproving ||
+              b.patternPotential - a.patternPotential ||
+              a.type - b.type ||
+              a.tileId - b.tileId,
+          )[0]!;
+        return { type: "discard", tileId: bestReady.tileId };
+      }
+      if (difficulty === "beginner" && advice.options.length >= 2 && advice.recommendation.distance >= 1) {
+        const pool = advice.options
+          .filter((o) => o.distance <= advice.recommendation.distance + 1)
+          .slice(0, 3);
+        const pick = weightedBeginnerChoice(view, pool, 31);
+        return { type: "discard", tileId: pick.tileId };
+      }
+      if (
+        difficulty === "medium" &&
+        advice.options.length >= 2 &&
+        advice.options[1]!.distance === advice.recommendation.distance &&
+        advice.recommendation.unseenImproving - advice.options[1]!.unseenImproving <= 2
+      ) {
+        const pick = advice.options[deterministicViewHash(view, 43) % 2]!;
+        return { type: "discard", tileId: pick.tileId };
       }
       return { type: "discard", tileId: advice.recommendation.tileId };
     },
@@ -218,7 +259,9 @@ export function createVariantPolicy(): Policy {
             best = Math.min(best, distance(view, c, view.melds.length + 1));
             c[t]!++;
           }
-        if (best < before) return candidate.action;
+        if (best < before || (difficulty === "beginner" && best === before && before >= 2)) {
+          return candidate.action;
+        }
       }
       return { type: "pass" };
     },

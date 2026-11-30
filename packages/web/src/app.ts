@@ -1,3 +1,12 @@
+import { OPEN_PRACTICE_CARD, shanten } from "@openmahjong/engine";
+import { DEFAULT_BOT_DIFFICULTY } from "@openmahjong/ai";
+import { applyOrientationLock, triggerHaptic, type OrientationLockMode } from "./native-ux.js";
+import { mountBotAndAssistSettings } from "./table-options-ui.js";
+import { mountVoiceSettingsPanel, mountWinningHandSharePanel } from "./social/social-ui.js";
+import { VoiceQueue } from "./voice.js";
+import { voiceForGameEvent } from "./table-voice.js";
+import { mountAmericanTable } from "./american-table-ui.js";
+import { mountSolitaireBoard } from "./solitaire/index.js";
 /**
  * Open Mahjong web client (brief §7–§10).
  *
@@ -69,7 +78,7 @@ import {
   signInWithGoogleNative,
   signOutNative,
 } from "./native-auth.js";
-import { AiDriver } from "./drivers.js";
+import { AiDriver, VariantAiDriver } from "./drivers.js";
 import { TableModel, foldEvents, tileById, type WinInfo } from "./model.js";
 import {
   ZERO_HAND_STATS,
@@ -542,6 +551,8 @@ type ScreenName =
   | "about"
   | "privacy"
   | "language"
+  | "solitaire"
+  | "american-table"
   | "variant-table"
   | "variant-learn"
   | "american-card"
@@ -672,6 +683,8 @@ const EVENT_DELAYS: Record<string, number> = {
 export class App {
   private settings: Settings = loadSettings();
   private readonly sound = new ClickSound();
+  private readonly voice = new VoiceQueue();
+  private specialTable: { destroy(): void } | null = null;
   private runner: GameRunner | null = null;
   private variantRunner: VariantRunner | null = null;
   private variantUI: {destroy():void} | null = null;
@@ -875,7 +888,7 @@ export class App {
     this.root.append(this.stage);
     const screensWrap = h("div", { class: "screens" });
     this.stage.append(screensWrap);
-    for (const name of ["home", "table", "rules", "about", "privacy", "language", "variant-table", "variant-learn", "american-card", "american-lesson", "tables", "details", "results", "games", "learn", "practice", "review", "analyze", "more"] as ScreenName[]) {
+    for (const name of ["home", "table", "rules", "about", "privacy", "language", "solitaire", "american-table", "variant-table", "variant-learn", "american-card", "american-lesson", "tables", "details", "results", "games", "learn", "practice", "review", "analyze", "more"] as ScreenName[]) {
       const s = h("section", { class: "screen", id: `screen-${name}` });
       this.screens.set(name, s);
       screensWrap.append(s);
@@ -953,6 +966,7 @@ export class App {
   private showScreen(name: ScreenName, pushHistory = true): void {
     const previous = this.currentScreen;
     this.currentScreen = name;
+    if (previous === "table" && name !== "table") this.voice.clear();
     this.fit();
     if (pushHistory) {
       const state = { openmahjongScreen: name };
@@ -987,6 +1001,18 @@ export class App {
     if (name === "analyze") this.renderAnalyze();
     if (name === "details") this.renderGameDetail();
     if (name === "tables") this.renderInPerson();
+    if (previous !== name && (previous === "solitaire" || previous === "american-table")) {
+      this.specialTable?.destroy();
+      this.specialTable = null;
+    }
+    if ((name === "solitaire" || name === "american-table") && !this.specialTable) {
+      const container = this.screens.get(name)!;
+      container.classList.add("roadmap-mode");
+      const onExit = () => this.showScreen("home");
+      this.specialTable = name === "solitaire"
+        ? mountSolitaireBoard(container, { onExit, renderTile: (tile) => tileEl({ id: tile.id, type: tile.type < 34 ? tile.type : tile.type < 38 ? tile.type + 4 : tile.type - 4, red: false }, "", { index: false }) })
+        : mountAmericanTable(container, { card: OPEN_PRACTICE_CARD, resumeKey: "openmahjong.american.practice.v1", difficulty: this.settings.botDifficulty ?? DEFAULT_BOT_DIFFICULTY, onExit });
+    }
     if (name === "variant-table") this.renderVariantTable();
     if (name === "variant-learn") this.renderVariantEducation();
     if (name === "american-card") this.renderAmericanCard();
@@ -1130,6 +1156,9 @@ export class App {
       const choices: [VariantId | "riichi", string][] = [
         ["riichi", tx("ui.app.riichi", "Riichi")],
         ...releases.map(v => [v.id, releaseName(v)] as [VariantId | "riichi", string]),
+        ["british", tx("roadmap.variant.british", "British")],
+        ["panama", tx("roadmap.variant.panama", "Panama")],
+        ["filipino", tx("roadmap.variant.filipino", "Filipino")],
       ];
       const choose = (id: VariantId | "riichi") => {
         if (this.variantChoice === id) return;
@@ -1202,6 +1231,13 @@ export class App {
     const tableTools = h("button", { class:"pillbtn table-tools-entry" }, tx("ui.app.in-person-calculator-and-scorekeeper", "In-person calculator and scorekeeper"));
     tableTools.addEventListener("click", () => { this.tableSessionId = undefined; this.showScreen("tables"); });
     body.append(tableTools);
+    const modes = h("div", { class: "roadmap-mode-links" });
+    const solitaire = h("button", { class: "pillbtn ghost" }, tx("roadmap.mode.solitaire", "Mahjong Solitaire"));
+    solitaire.addEventListener("click", () => this.showScreen("solitaire"));
+    const american = h("button", { class: "pillbtn ghost" }, tx("roadmap.mode.american", "American Mahjong"));
+    american.addEventListener("click", () => this.showScreen("american-table"));
+    modes.append(solitaire, american);
+    body.append(modes);
 
     // Record strip (Play cleanup v1 ruling, 2026-11-19): it renders
     // only when the signed-in account has at least one finished
@@ -1943,6 +1979,44 @@ export class App {
       })),
     );
 
+    const assist = h("div", { class: "roadmap-settings" });
+    mountBotAndAssistSettings(assist, {
+      initial: {
+        botDifficulty: this.settings.botDifficulty ?? DEFAULT_BOT_DIFFICULTY,
+        sortDiscardPile: this.settings.sortDiscardPile ?? false,
+        readyHandAlerts: this.settings.readyHandAlerts ?? true,
+      },
+      onChange: (values) => { this.settings = { ...this.settings, ...values }; this.persistSettings(); },
+    });
+    const voices = h("div", { class: "roadmap-settings" });
+    mountVoiceSettingsPanel(voices, {
+      initial: this.settings.voice ?? {},
+      onChange: (voice) => { this.settings = { ...this.settings, voice }; this.voice.setVerbosity(voice); this.persistSettings(); },
+    });
+    page.append(assist, voices);
+    const orientation = h("select", { "aria-label": tx("roadmap.native.orientation", "Screen orientation") });
+    for (const [value, name] of [
+      ["auto", tx("roadmap.native.auto", "Auto")],
+      ["portrait", tx("roadmap.native.portrait", "Portrait")],
+      ["landscape", tx("roadmap.native.landscape", "Landscape")],
+    ] as const) orientation.append(h("option", { value }, name));
+    orientation.value = this.settings.orientationLock ?? "auto";
+    orientation.addEventListener("change", () => {
+      const orientationLock = orientation.value as OrientationLockMode;
+      this.settings = { ...this.settings, orientationLock };
+      this.persistSettings();
+      void applyOrientationLock(orientationLock);
+    });
+    page.append(row(tx("roadmap.native.orientation", "Screen orientation"), "", orientation));
+    page.append(row(tx("roadmap.native.haptics", "Haptic feedback"), "",
+      toggle(this.settings.haptics ?? true, false, (haptics) => {
+        this.settings = { ...this.settings, haptics }; this.persistSettings();
+        if (haptics) void triggerHaptic("select");
+      })));
+    const skipSpeech = h("button", { class: "pillbtn ghost" }, tx("roadmap.voice.skip", "Skip announcement"));
+    skipSpeech.addEventListener("click", () => this.voice.skipCurrent());
+    page.append(skipSpeech);
+
     // LANGUAGE (i18n switcher v1, frames 01/02): the section sits
     // between SETTINGS and ABOUT — language is a preference, not an
     // account fact, and it is used far more often than the document
@@ -2267,7 +2341,7 @@ export class App {
 
   private startVariantGame(variant: VariantId, seed = `om-${Date.now().toString(36)}`): void {
     this.generation++;this.playing=false;this.runner=null;
-    this.variantRunner=new VariantRunner({seed,variant,length:this.variantLength,humanSeat:0});
+    this.variantRunner=new VariantRunner({seed,variant,length:this.variantLength,humanSeat:0,aiDriver:new VariantAiDriver(this.settings.botDifficulty ?? DEFAULT_BOT_DIFFICULTY)});
     trackGameStarted(variant, this.variantLength, this.settings.guided);
     this.variantRunner.advance();this.saveVariantGame();this.showScreen("variant-table");
   }
@@ -2291,7 +2365,16 @@ export class App {
   private renderVariantTable(): void {
     this.variantUI?.destroy();if(!this.variantRunner)return;
     this.variantUI=mountVariantTable(this.screens.get("variant-table")!,{runner:this.variantRunner,renderTile:t=>this.learningTile(t),onBack:()=>this.showScreen("home"),
-      onSave:()=>this.saveVariantGame(),onFinish:()=>{this.recordVariantGame();},onReview:()=>{const record=this.recordVariantGame();if(record)this.openRecord(record);},onSound:kind=>this.sound.click(kind),soundEnabled:this.settings.sound,onSettings:settings=>{this.settings={...this.settings,...settings};this.sound.enabled=this.settings.sound;this.persistSettings();},guided:this.settings.guided,largeTiles:this.settings.largeTiles,reducedMotion:this.reducedMotion,resume:true});
+      onSave:()=>this.saveVariantGame(),onFinish:()=>{this.recordVariantGame();},onReview:()=>{const record=this.recordVariantGame();if(record)this.openRecord(record);},onSound:kind=>this.sound.click(kind),onEvent:event=>{
+        this.voice.setLocale(getCurrentLocale());
+        this.voice.setReducedMotion(this.reducedMotion);
+        this.voice.setVerbosity(this.settings.voice ?? { enabled: false });
+        const own = Number(event["seat"]) === this.variantRunner?.humanSeat;
+        const cue = voiceForGameEvent(event, own ? "player" : "bot");
+        if (cue) this.voice.enqueue(cue);
+        if (own && (event.type === "discard" || event.type === "call" || event.type === "win"))
+          void triggerHaptic(event.type, this.settings.haptics);
+      },soundEnabled:this.settings.sound,onSettings:settings=>{this.settings={...this.settings,...settings};this.sound.enabled=this.settings.sound;this.persistSettings();},guided:this.settings.guided,largeTiles:this.settings.largeTiles,reducedMotion:this.reducedMotion,resume:true});
   }
 
   private renderVariantEducation(): void {
@@ -2369,7 +2452,7 @@ export class App {
     this.generation++;
     const seed = opts.seed ?? `om-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
     this.variantRunner = null;
-    this.runner = new GameRunner({ seed, length, humanSeat: 0, aiDriver: new AiDriver() });
+    this.runner = new GameRunner({ seed, length, humanSeat: 0, aiDriver: new AiDriver(false, this.settings.botDifficulty ?? DEFAULT_BOT_DIFFICULTY) });
     trackGameStarted("riichi", length, this.settings.guided);
     this.resetDisplay();
     this.historyRecorded = false;
@@ -2500,6 +2583,17 @@ export class App {
           if (ev.type === "discard") this.sound.click("discard");
           else if (ev.type === "call" || ev.type === "kan") this.sound.click("call");
           else if (ev.type === "win") this.sound.click("win");
+        }
+        if (!this.skipPlayback) {
+          this.voice.setLocale(getCurrentLocale());
+          this.voice.setReducedMotion(this.reducedMotion);
+          this.voice.setVerbosity(this.settings.voice ?? { enabled: false });
+          const cue = voiceForGameEvent(ev, Number(ev["seat"]) === this.humanSeat ? "player" : "bot");
+          if (cue) this.voice.enqueue(cue);
+          if (ev.type === "discard" && Number(ev["seat"]) === this.humanSeat)
+            void triggerHaptic("discard", this.settings.haptics);
+          if ((ev.type === "call" || ev.type === "win") && Number(ev["seat"]) === this.humanSeat)
+            void triggerHaptic(ev.type === "win" ? "win" : "call", this.settings.haptics);
         }
         this.maybeShowHint(ev);
         const delay = this.delayFor(ev);
@@ -2632,6 +2726,11 @@ export class App {
     const p = this.model.players[seat]!;
     const wind = WIND_NAMES[p.seatWind]!;
     const isTurn = this.model.currentTurn === seat && this.model.handInProgress;
+    const ownWithReadyAlert = this.settings.readyHandAlerts && seat === this.humanSeat && this.model.handInProgress;
+    const counts = new Array<number>(34).fill(0);
+    if (ownWithReadyAlert) for (const id of p.handIds) counts[Math.floor(id / 4)]!++;
+    const distance = ownWithReadyAlert && p.handIds.length >= 1
+      ? shanten(counts, p.melds.length) : -2;
     const chip = h("div", { class: `chip ${extraCls} ${isTurn ? "turn" : ""}` });
     if (seat === this.humanSeat) {
       const d = h("span", { class: "dealer" }, tx("ui.app.v-0-you", `${wind} · You`, wind));
@@ -2640,6 +2739,8 @@ export class App {
       chip.append(document.createTextNode(tx("ui.app.v-0-1", `${wind}${p.riichi ? " " + tx("ui.app.riichi-2", "· Riichi") : ""}`, wind, p.riichi ? " " + tx("ui.app.riichi-2", "· Riichi") : "") + "  "));
     }
     chip.append(h("b", {}, fmt(p.score)));
+    if (distance === 0 || distance === 1) chip.append(h("span", { role: "status", class: "roadmap-ready" },
+      distance === 0 ? tx("roadmap.assist.ready", "Ready") : tx("roadmap.assist.one-away", "One away")));
     return chip;
   }
 
@@ -2673,6 +2774,7 @@ export class App {
     const p = this.model.players[seat]!;
     const last = this.lastDiscardRef();
     const entries = p.pond.filter((e) => !e.called);
+    if (this.settings.sortDiscardPile) entries.sort((a, b) => a.tile.type - b.tile.type || a.tile.id - b.tile.id);
     if (variant === "grid") {
       const pond = h("div", { class: `pond ${seat === this.seatAt(2) ? "flip" : ""} ${seat === this.humanSeat ? "ownpond" : ""}` });
       for (const e of entries) {
@@ -3385,6 +3487,7 @@ export class App {
       return;
     }
     this.selectedTileId = tile.id;
+    void triggerHaptic("select", this.settings.haptics);
     this.renderTable();
   }
 
@@ -4929,6 +5032,22 @@ export class App {
       yakuBox.append(total);
     }
     card.append(yakuBox);
+    const share = h("details", { class: "roadmap-settings" });
+    share.append(h("summary", {}, tx("roadmap.share.hand", "Share winning hand")));
+    const preview = h("div");
+    const compact = (tile: Tile) => tile.type >= 27 ? `${tile.type - 26}z`
+      : [tile.type % 9 + 1, ["m", "p", "s"][Math.floor(tile.type / 9)]].join("");
+    mountWinningHandSharePanel(preview, { hand: {
+      variantLabel: tx("ui.app.riichi", "Riichi"),
+      winnerName: WIND_NAMES[winner.seatWind]!,
+      concealedTiles: sorted.map(compact),
+      melds: win.winnerMelds.map((meld) => meld.tiles.map(compact)),
+      winningTile: compact(win.winningTile),
+      patterns: win.yaku.map((id) => t(YAKU[id]?.key ?? id)),
+      scoreHeadline: fmt(win.payments.reduce((sum, p) => sum + p.amount, 0) + win.stickPoints),
+    } });
+    share.append(preview);
+    card.append(share);
 
     const pay = h("div", { class: "bk-pay" });
     pay.append(h("div", {}, tx("ui.app.honba-0", `Honba ${this.model.honba}`, this.model.honba)));
