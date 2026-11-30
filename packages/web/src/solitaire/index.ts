@@ -22,3 +22,8 @@ export {
   type SolitaireLayoutStats,
   type SolitaireStats,
 } from "./store.js";
+export {
+  mountSolitaireBoard,
+  type SolitaireUiController,
+  type SolitaireUiOptions,
+} from "./solitaire-ui.js";
