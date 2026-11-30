@@ -14,11 +14,15 @@ import cardData from "./practice-card.json" with { type: "json" };
 export const PRACTICE_CARD_LABEL =
   "Practice Card — an original training card, not the official National Mah Jongg League card";
 
-export type AmericanGroup =
-  | { readonly kind: "number"; readonly count: number; readonly rank: number; readonly suit: 0 | 1 | 2 }
-  | { readonly kind: "wind"; readonly count: number; readonly wind: "N" | "E" | "W" | "S" }
-  | { readonly kind: "dragon"; readonly count: number; readonly dragon: "green" | "red" | "white" }
-  | { readonly kind: "flower"; readonly count: number };
+type Suit = 0 | 1 | 2;
+type NaturalTile =
+  | { readonly kind: "number"; readonly rank: number; readonly suit: Suit }
+  | { readonly kind: "wind"; readonly wind: "N" | "E" | "W" | "S" }
+  | { readonly kind: "dragon"; readonly dragon: "green" | "red" | "white" }
+  | { readonly kind: "flower" };
+
+export type AmericanGroup = NaturalTile & { readonly count: number };
+export type PracticeRackTile = NaturalTile | { readonly kind: "joker" };
 
 export interface AmericanHand {
   readonly id: string;
@@ -130,10 +134,10 @@ const FLOWERS_IN_SET = 8;
 const JOKERS_IN_SET = 8;
 const HAND_SIZE = 14;
 
-function tileKey(group: AmericanGroup): string {
+function tileKey(group: NaturalTile, suits?: SuitAssignment): string {
   switch (group.kind) {
     case "number":
-      return `suit${group.suit}:${group.rank}`;
+      return `suit${suits?.[group.suit] ?? group.suit}:${group.rank}`;
     case "wind":
       return `wind:${group.wind}`;
     case "dragon":
@@ -244,4 +248,94 @@ export function checkPracticeCard(card: PracticeCard): string[] {
     }
   }
   return failures;
+}
+
+// ---------------------------------------------------------------------------
+// Concealed-rack proximity for the original Practice Card only.
+// ---------------------------------------------------------------------------
+
+type SuitAssignment = readonly [Suit, Suit, Suit];
+const SUIT_ASSIGNMENTS: readonly SuitAssignment[] = [
+  [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
+];
+
+export interface PracticeCardSuggestion {
+  readonly handId: string;
+  /** Maps a card suit role to a physical rack suit (0 Bams, 1 Craks, 2 Dots). */
+  readonly suitAssignment: SuitAssignment;
+  readonly tilesNeeded: number;
+  readonly jokersUsed: number;
+}
+
+/** Rank every Practice Card hand by the minimum number of missing tiles.
+ * Accepts up to 14 concealed tiles, with physical suit indices as above.
+ * This is rack overlap, not a prediction about draws or a hand verifier for
+ * exposed racks. Equal distances retain printed card order. Within a hand,
+ * equal distances prefer fewer jokers, then lexicographic suit assignment.
+ */
+export function rankPracticeCardHands(
+  rack: readonly PracticeRackTile[],
+): readonly PracticeCardSuggestion[] {
+  if (rack.length > HAND_SIZE) {
+    throw new RangeError("Practice rack exceeds 14 tiles");
+  }
+  const counts = new Map<string, number>();
+  for (const tile of rack) {
+    if (
+      tile.kind === "number" &&
+      (!Number.isInteger(tile.rank) || tile.rank < 1 || tile.rank > 9)
+    ) {
+      throw new RangeError("Practice rack tile rank must be an integer from 1 to 9");
+    }
+    const key = tile.kind === "joker" ? "joker" : tileKey(tile);
+    const count = (counts.get(key) ?? 0) + 1;
+    const limit =
+      tile.kind === "joker" ? JOKERS_IN_SET :
+      tile.kind === "flower" ? FLOWERS_IN_SET : COPIES;
+    if (count > limit) throw new RangeError(`Too many copies of ${key} in practice rack`);
+    counts.set(key, count);
+  }
+  const jokers = counts.get("joker") ?? 0;
+
+  const suggestions = PRACTICE_CARD.hands.map((hand) => {
+    let best: PracticeCardSuggestion = {
+      handId: hand.id,
+      suitAssignment: SUIT_ASSIGNMENTS[0]!,
+      tilesNeeded: HAND_SIZE,
+      jokersUsed: 0,
+    };
+    for (const suitAssignment of SUIT_ASSIGNMENTS) {
+      const remaining = new Map(counts);
+      let naturalMatches = 0;
+      let jokerSlots = 0;
+      const matchNaturals = (group: AmericanGroup) => {
+        const key = tileKey(group, suitAssignment);
+        const available = remaining.get(key) ?? 0;
+        const used = Math.min(available, group.count);
+        remaining.set(key, available - used);
+        naturalMatches += used;
+        return group.count - used;
+      };
+
+      // Reserve naturals for singles and pairs before sharing the rest
+      // with larger groups. Jokers can cover only the latter's shortfall.
+      for (const group of hand.groups) {
+        if (group.count < 3) matchNaturals(group);
+      }
+      for (const group of hand.groups) {
+        if (group.count >= 3) jokerSlots += matchNaturals(group);
+      }
+      const jokersUsed = Math.min(jokers, jokerSlots);
+      const tilesNeeded = HAND_SIZE - naturalMatches - jokersUsed;
+      if (
+        tilesNeeded < best.tilesNeeded ||
+        (tilesNeeded === best.tilesNeeded && jokersUsed < best.jokersUsed)
+      ) {
+        best = { handId: hand.id, suitAssignment, tilesNeeded, jokersUsed };
+      }
+    }
+    // Do not expose the shared permutation arrays to callers.
+    return { ...best, suitAssignment: [...best.suitAssignment] as const };
+  });
+  return suggestions.sort((a, b) => a.tilesNeeded - b.tilesNeeded);
 }
