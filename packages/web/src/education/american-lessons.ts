@@ -56,7 +56,8 @@
  * factory carries the one cast, and the mounter supplies the tile
  * inventory (AMERICAN_TILE_INVENTORY in education/american.ts).
  */
-import type { VariantId } from "@openmahjong/engine";
+import { isSuited, parseSequence, rankOf, suitOf, type VariantId } from "@openmahjong/engine";
+import { rankPracticeCardHands } from "./american-card.js";
 import type {
   VariantLesson,
   VariantQuestion,
@@ -67,6 +68,25 @@ import {
   practiceCardTiles,
   type PracticeCardHand,
 } from "./practice-card.js";
+
+/** Verify a comparison from the exact numbered rack pictured in the drill. */
+function comparePicturedHands(tiles: string, first: string, second: string): number {
+  // Engine notation uses Craks (m), Dots (p), Bams (s), in that order.
+  const suits = [1, 2, 0] as const;
+  const ranking = rankPracticeCardHands(parseSequence(tiles).map((type) => {
+    if (!isSuited(type)) throw new Error(`Expected a numbered tile in ${tiles}`);
+    return { kind: "number", suit: suits[suitOf(type)]!, rank: rankOf(type) };
+  }));
+  const distance = (id: string): number => {
+    const hand = ranking.find(({ handId }) => handId === id);
+    if (!hand) throw new Error(`Unknown practice card hand: ${id}`);
+    return hand.tilesNeeded;
+  };
+  return distance(first) - distance(second);
+}
+
+const EVENS_COMPARISON_RACK = "22m444p666m8888p8m";
+const RUNS_COMPARISON_RACK = "11122233344m55p";
 
 const PROFILE_ID = "openmahjong-american-practice-card";
 const lesson = (
@@ -592,7 +612,17 @@ export const AMERICAN_LESSONS: VariantLesson[] = [
         1,
         "The second hand, and not by a little. Counted with its split respected — twos, sixes and the closing pair of eights in Craks; fours and the kong of eights in Dots — the rack already holds thirteen of its fourteen tiles: only one more 8 of Craks is missing. The one-suit hand can count only one suit at a time: its best suit, Dots, holds seven tiles (the pung of fours and the kong of eights), leaving seven to go. When two hands in a section compete, count both in full and let the smaller tiles-to-go win.",
         "Count the rack against each hand separately. For the split hand, each group counts only in its own suit: some of its groups are Craks here, the others Dots.",
-        { tiles: "22m444p666m8888p8m" },
+        {
+          tiles: EVENS_COMPARISON_RACK,
+          verify: () => {
+            const difference = comparePicturedHands(EVENS_COMPARISON_RACK, "EV-1", "EV-2");
+            return difference > 0
+              ? "The second hand — the split one, fewer tiles to go"
+              : difference < 0
+                ? "The first hand — one suit, fewer tiles to go"
+                : "Both hands are equally close";
+          },
+        },
       ),
     },
     {
@@ -613,25 +643,14 @@ export const AMERICAN_LESSONS: VariantLesson[] = [
         "The first hand, by a distance. Counted in Craks it already holds eleven of its fourteen tiles: the pungs of ones and twos in full, three of the kong of threes, and two of the kong of fours — three tiles to go. The high stair can count only the pair of fives of Dots toward its pung of fives: two held, twelve tiles to go. Count both stairs in full, in the suit where each counts most, and let the smaller number win.",
         "Both candidates are one-suit stairs. Count the rack against each stair in the single suit where it counts most.",
         {
-          tiles: "11122233344m55p",
+          tiles: RUNS_COMPARISON_RACK,
           verify: () => {
-            const heldToward = (
-              id: string,
-              held: Readonly<Record<number, number>>,
-            ): number =>
-              practiceCardHand(id).groups.reduce(
-                (sum, g) => sum + Math.min(held[g.rank!] ?? 0, g.count),
-                0,
-              );
-            const lowToGo =
-              cardTiles(practiceCardHand("RN-1")) -
-              heldToward("RN-1", { 1: 3, 2: 3, 3: 3, 4: 2 });
-            const highToGo =
-              cardTiles(practiceCardHand("RN-2")) -
-              heldToward("RN-2", { 5: 2 });
-            return lowToGo < highToGo
+            const difference = comparePicturedHands(RUNS_COMPARISON_RACK, "RN-1", "RN-2");
+            return difference < 0
               ? "The first hand — the low stair, fewer tiles to go"
-              : "The second hand — the high stair, fewer tiles to go";
+              : difference > 0
+                ? "The second hand — the high stair, fewer tiles to go"
+                : "Both hands are equally close";
           },
         },
       ),
