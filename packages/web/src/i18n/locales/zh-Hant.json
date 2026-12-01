@@ -44845,16 +44845,6 @@
         "line": 190
       },
       "placeholders": []
-    },
-    "ui.app.improve-this-translation": {
-      "value": "改善此翻譯",
-      "hash": "621f6f0ec45e8e77dbf6d3af3d7aa309bba8efd9cb22b41adff8900619c4d7f8",
-      "status": "draft",
-      "source": {
-        "file": "app.ts",
-        "line": 540
-      },
-      "placeholders": []
     }
   }
 }
