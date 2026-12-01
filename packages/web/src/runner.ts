@@ -310,7 +310,7 @@ export class GameRunner {
 
   static restore(input: unknown, aiDriver: SeatDriver): GameRunner {
     const saved = validateSavedGame(input);
-    if (saved.v === 3) throw new Error("Use the variant runner for schema-3 records");
+    if (saved.v === 3 || saved.v === 4) throw new Error("Use the recorded variant runner");
     const runner = new GameRunner({
       seed: saved.seed,
       length: saved.length,

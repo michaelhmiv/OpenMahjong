@@ -4,8 +4,8 @@
  * bounded JSON-shaped data, not proof of a valid competitive result.
  */
 
-import type { GameRecord, GameStats } from "./store.js";
-import { validateVariantReplay, variantAdapter } from "@openmahjong/engine";
+import type { GameRecord, GameStats, GameVariant } from "./store.js";
+import { validateAmericanReplay, validateVariantReplay, variantAdapter } from "@openmahjong/engine";
 
 export class ValidationError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -145,15 +145,21 @@ export function validateGame(input: unknown): GameRecord {
     throw new ValidationError("game log too large", 413);
   }
   let log = input["log"], variant = input["variant"] ?? "riichi";
-  if (variant !== "riichi") { try { variantAdapter(String(variant)); } catch { throw new ValidationError("unsupported game variant"); } }
-  if (isRecord(log) && log["v"] === 3) {
+  if (variant !== "riichi" && variant !== "american") { try { variantAdapter(String(variant)); } catch { throw new ValidationError("unsupported game variant"); } }
+  if (isRecord(log) && log["v"] === 4) {
+    try {
+      const parsed = validateAmericanReplay(log);
+      if ((input["variant"] !== undefined && input["variant"] !== "american") || parsed.length !== length || parsed.id !== id) throw new Error("identity mismatch");
+      log = parsed; variant = parsed.variant;
+    } catch { throw new ValidationError("invalid American replay"); }
+  } else if (isRecord(log) && log["v"] === 3) {
     try {
       const parsed = validateVariantReplay(log);
       if (input["variant"] !== undefined && input["variant"] !== parsed.variant || parsed.length !== length || parsed.id !== undefined && parsed.id !== id) throw new Error("identity mismatch");
       log = parsed; variant = parsed.variant;
     } catch { throw new ValidationError("invalid variant replay"); }
   } else {
-    if (variant !== "riichi" || length === "full") throw new ValidationError("variant games require a schema-3 replay");
+    if (variant !== "riichi" || length === "full") throw new ValidationError("variant games require a matching replay schema");
     if (isRecord(log) && (log["variant"] !== undefined && log["variant"] !== "riichi" || typeof log["v"] === "number" && log["v"] !== 1 && log["v"] !== 2 || log["engineVersion"] !== undefined && log["engineVersion"] !== 2 || isRecord(log["ruleset"]) && (log["ruleset"]["id"] !== "openmahjong-riichi" || log["ruleset"]["version"] !== 1))) throw new ValidationError("unsupported replay combination");
   }
   const stats = validateGameStats(input["stats"]);
@@ -166,7 +172,7 @@ export function validateGame(input: unknown): GameRecord {
     score,
     finishedAt,
     log,
-    ...(variant !== "riichi" ? { variant: variant as "hong-kong" | "mcr" | "taiwanese" } : {}),
+    ...(variant !== "riichi" ? { variant: variant as GameVariant } : {}),
     stats,
   };
 }
@@ -193,6 +199,12 @@ export function validateResume(input: unknown): ResumeUpload {
   }
   const state = input["state"];
   if (!isRecord(state)) throw new ValidationError("state must be an object");
+  if (state["v"] === 4) {
+    validateJsonDepth(state);
+    let parsed; try { parsed = validateAmericanReplay(state); } catch { throw new ValidationError("unsupported American resume"); }
+    if (!isIsoInstant(input["savedAt"])) throw new ValidationError("savedAt must be an ISO string");
+    return { state: parsed as unknown as Record<string, unknown>, clientSavedAt: new Date(input["savedAt"]) };
+  }
   if (state["v"] === 3) {
     validateJsonDepth(state);
     let parsed; try { parsed = validateVariantReplay(state); } catch { throw new ValidationError("unsupported variant resume"); }

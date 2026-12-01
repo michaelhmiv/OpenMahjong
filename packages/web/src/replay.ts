@@ -1,5 +1,5 @@
 /** Versioned, bounded replay data. No DOM, storage, or engine execution. */
-import { DEFAULT_RULESET, DEFAULT_HOUSE_RULES, normalizeHouseRules, type HouseRulesConfig, validateVariantReplay, type VariantReplay, type GameLength, type Seat } from "@openmahjong/engine";
+import { DEFAULT_RULESET, DEFAULT_HOUSE_RULES, normalizeHouseRules, type HouseRulesConfig, validateAmericanReplay, validateVariantReplay, type AmericanReplay, type VariantReplay, type GameLength, type Seat } from "@openmahjong/engine";
 import { AI_POLICY_VERSION, BOT_DIFFICULTIES, type BotDifficulty } from "@openmahjong/ai";
 import type { Decision } from "./runner.js";
 
@@ -59,7 +59,7 @@ export interface MomentRecord {
   readonly shouminkanOptions?: readonly number[];
   readonly riichiDiscardIds?: readonly number[];
 }
-export type SavedGame = LegacySavedGame | CurrentSavedGame | VariantReplay;
+export type SavedGame = LegacySavedGame | CurrentSavedGame | VariantReplay | AmericanReplay;
 
 export class ReplayValidationError extends Error {
   override readonly name = "ReplayValidationError";
@@ -166,6 +166,7 @@ function validateWalls(value: unknown): readonly (readonly number[])[] {
 /** Structural validation precedes any reconstruction of untrusted data.
  * Legality and complete log consumption are checked by GameRunner. */
 export function validateSavedGame(value: unknown): SavedGame {
+  if (record(value) && value["v"] === 4) return validateAmericanReplay(value);
   if (record(value) && value["v"] === 3) return validateVariantReplay(value);
   requireValid(record(value), "Replay must be an object");
   requireValid(value["variant"] === undefined || value["variant"] === "riichi", "Old replay schemas support Riichi only");

@@ -169,9 +169,9 @@ describe("content pages: /learn/ cannot drift from the lesson data", () => {
     }
   });
 
-  it("carries the American training line verbatim from american.ts", () => {
+  it("carries the American Practice Card line verbatim from american.ts", () => {
     expect(html).toContain(AMERICAN_TRAINING_LINE);
-    expect(html).toContain('<span class="badge">TRAINING ONLY</span>');
+    expect(html).not.toContain("TRAINING ONLY");
   });
 });
 

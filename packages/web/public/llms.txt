@@ -2,7 +2,7 @@
 
 > Open Mahjong is a free, open source web app for playing Riichi, Hong Kong, MCR, and Taiwanese mahjong against the CPU. No account is needed to play.
 
-Open Mahjong runs in a web browser. Players play Riichi, Hong Kong, MCR, or Taiwanese mahjong against the CPU, each variant with its own real scoring. The app includes 52 interactive tutorial lessons played on the real table — 11 for riichi, 10 for each other variant, and an 11-lesson American training track (training only: lessons and a practice card; there is no American game to play) — and a guided mode that offers hints with explanations during CPU games. It also includes score calculators and a scorekeeper for in-person games in all four variants. Signing in with Google is optional and saves game history and settings to the account. Open Mahjong is free and open source under the AGPLv3 license.
+Open Mahjong runs in a web browser. Players play Riichi, Hong Kong, MCR, Taiwanese, or American mahjong against the CPU. American solo games use the original Open Mahjong Practice Card. The app includes 52 interactive tutorial lessons played on the real table — 11 for riichi, 10 for each other variant, and 11 lessons for American — and a guided mode that offers hints with explanations during CPU games. It also includes score calculators and a scorekeeper for in-person games. Signing in with Google is optional and saves game history and settings to the account. Open Mahjong is free and open source under the AGPLv3 license.
 
 ## Links
 

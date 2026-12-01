@@ -47,7 +47,7 @@ export interface Session {
 }
 
 export type GameLength = "east" | "south" | "full";
-export type GameVariant = "riichi" | "hong-kong" | "mcr" | "taiwanese";
+export type GameVariant = "riichi" | "hong-kong" | "mcr" | "taiwanese" | "american";
 
 /** Per-game counters the client computes at game end (brief §4 T3). */
 export interface GameStats {

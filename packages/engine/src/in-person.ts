@@ -1,3 +1,4 @@
+import { americanHandValue, americanPayments } from "./american/scoring.js";
 /** Local-first scoring ledger. Independent of a simulated game or replay. */
 import { utf8ByteLength } from "./encoding.js";
 import {
@@ -630,17 +631,8 @@ export function calculateDraft(draft: CalculationDraft): CalculationResult {
     );
   } else {
     integer(units, 1, 100000, "printed value");
-    const multiplier = input.jokerless && !input.singlesPairs ? 2 : 1;
-    for (let payer = 0; payer < 4; payer++)
-      if (payer !== ctx.winner)
-        payments.push({
-          from: payer,
-          to: ctx.winner,
-          amount:
-            units *
-            multiplier *
-            (ctx.winType === "tsumo" || payer === ctx.payer ? 2 : 1),
-        });
+    const value = americanHandValue(units, input.jokerless, input.singlesPairs);
+    payments.push(...americanPayments(ctx.winner, ctx.winType === "tsumo" ? null : ctx.payer!, value));
     if (input.bettor !== undefined) {
       if (input.bettor === ctx.winner)
         payments.push(...payments.map((p) => ({ ...p, to: 4 })));
@@ -650,7 +642,7 @@ export function calculateDraft(draft: CalculationDraft): CalculationResult {
           to: ctx.winner,
           amount:
             input.bettor === "wall"
-              ? units * multiplier * (ctx.winType === "tsumo" ? 2 : 1)
+              ? value * (ctx.winType === "tsumo" ? 2 : 1)
               : payments.find((p) => p.from === input.bettor)!.amount,
         });
     }

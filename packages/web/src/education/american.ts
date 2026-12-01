@@ -1,8 +1,7 @@
 /**
  * American training — the Learn section's registration seam.
  *
- * American is a training-only track (brief-american-training-v1):
- * lessons and the Practice Card, no game. This module is the seam
+ * The Learn section includes original American lessons and the shared Practice Card. This module is the seam
  * between the card-view surfaces (the Learn section, the card
  * screens) and the lesson content: it owns the track's identity —
  * the eleven lesson titles from the brief, in order — the progress
@@ -17,10 +16,9 @@ import { buildTileSet, type Tile } from "@openmahjong/engine";
 export const AMERICAN_SECTION_ID = "american";
 export const AMERICAN_SECTION_NAME = "American";
 
-/** The one factual line under the section head (approved rendering
- * 01): what the track is, stated plainly. */
+/** The line below the American section heading. */
 export const AMERICAN_TRAINING_LINE =
-  "Training only: lessons and a practice card. There is no American game to play.";
+  "Learn with the same Practice Card used in Solo Play.";
 
 export interface AmericanLessonRef {
   readonly id: string;
@@ -45,9 +43,8 @@ export const AMERICAN_LESSONS: readonly AmericanLessonRef[] = [
 
 // ---------------------------------------------------------------------------
 // Tile inventory — the faces the lessons picture. American is a
-// training-only track: there is no engine adapter for it (an adapter
-// is a playable game's rules), so the lesson runner cannot resolve
-// pictured tiles through variantAdapter(). The lessons picture only
+// separate rules engine, so its lessons do not resolve pictured tiles
+// through the Chinese-family variantAdapter(). The lessons picture only
 // the standard 34 faces, so the inventory is the standard tile set
 // with the riichi red-five marking removed — American faces are
 // plain. The lesson mounter passes this to the runner, and the

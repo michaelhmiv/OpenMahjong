@@ -1,7 +1,7 @@
 # Open Mahjong
 
 A free, open-source, browser-first mahjong platform. Play four-player Riichi,
-Hong Kong Old Style, MCR (WMO 2006) or Taiwanese against CPU opponents, learn
+Hong Kong Old Style, MCR (WMO 2006), Taiwanese, or American against CPU opponents, learn
 without an account, and review complete games on the board. Optional Google
 sign-in carries private history, learning progress and active games across devices.
 
@@ -16,8 +16,7 @@ correctable payer-first breakdown, four named players, ledgers, undo, deposits
 where applicable, penalties and settlement. Manual tools save locally and work
 offline without an account. Optional private ledger sync uses revision checks,
 idempotent writes and conflict preservation. The American helper accepts values
-from the player’s own physical card; it contains no annual-card patterns and is
-not a playable American variant. Photo input is excluded.
+from the player’s own physical card; it contains no annual-card patterns and is separate from American solo play on the original Practice Card. Photo input is excluded.
 
 The original Riichi curriculum is joined by thirty original variant lessons,
 sixty corrective checks and a searchable reference for all 81 MCR patterns.
@@ -25,7 +24,7 @@ Profile-specific practice, public-information coaching, history, statistics and
 resume use the same scoring sources as gameplay and calculators. Strategic
 advice remains heuristic; no calibrated grading scale is claimed.
 
-Open online tables for live or unlimited correspondence in every playable variant. Guests and accounts can play Friendly or invite friends into custom rooms. Ranked matchmaking has a separate release flag. [Multiplayer setup and policies](docs/architecture/multiplayer-operations.md)
+Open online tables for live or unlimited correspondence in Riichi, Hong Kong, MCR, and Taiwanese. Guests and accounts can play Friendly or invite friends into custom rooms. Ranked matchmaking has a separate release flag. [Multiplayer setup and policies](docs/architecture/multiplayer-operations.md)
 
 Broader curricula, generated puzzles and demonstrated learning improvement are tracked in the [roadmap](docs/product/roadmap.md).
 

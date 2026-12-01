@@ -5,11 +5,713 @@
     "sourceLocale": "en",
     "generatedBy": "scripts/i18n-translate.mjs",
     "generatedAt": "2026-11-30T22:30:56.257Z",
-    "keyCount": 4280,
+    "keyCount": 4337,
     "model": "qwen/qwen-plus",
     "note": "Machine drafts, status draft throughout. No string here is approved and none ships: the release gate blocks any locale that is not 100% approved. Native-speaker review queue: ~/workspace/mahjong-prep/i18n-review-queue/."
   },
   "keys": {
+    "american.back": {
+      "value": "返回",
+      "hash": "76900f1bfd16c8d4dd3d25e6f46638d7165aee23883ccea6bfe071c514421769",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 115
+      },
+      "placeholders": []
+    },
+    "american.bams": {
+      "value": "索",
+      "hash": "4d325aafa65cec56ae9a88560fbdb3679d22f38f5919ea1436d9119c584cf55b",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 30
+      },
+      "placeholders": []
+    },
+    "american.base-value": {
+      "value": "牌型分值 {0}",
+      "hash": "d4e4956d83e4a3f7189be466625b261d09beb4f0ee6b7eb33ac0020ed6b72944",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 84
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.blind-help": {
+      "value": "最多選 3 張。不足的張數盲傳。",
+      "hash": "ffad04df2b14b7bc50382c93ad22f334c67f932c4ae58796f1d96a9c120f57b7",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 271
+      },
+      "placeholders": []
+    },
+    "american.claim-dead": {
+      "value": "認領並結束本手",
+      "hash": "b4af9f14e54b12fd8f8cb31228b7e02d1354e7f833b384554ca349b61aaa5103",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 298
+      },
+      "placeholders": []
+    },
+    "american.claim-exposure": {
+      "value": "認領並亮組",
+      "hash": "86bccf23d425deb0c7bd78aecb92bc4b6121f0eaa7c81db4b179963cd62d8f09",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 297
+      },
+      "placeholders": []
+    },
+    "american.claim-help": {
+      "value": "選擇可組成明組的牌，或放棄。",
+      "hash": "c106965671325cc78a74ddceec9e2ca04cc7b2b951ac640fc8aa3c279e9ee265",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 291
+      },
+      "placeholders": []
+    },
+    "american.claim-window": {
+      "value": "可認領棄牌",
+      "hash": "b835a933d508a423c52fab2deae1f2637b36c52cb390eb7d4b2515b51edaeb74",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 172
+      },
+      "placeholders": []
+    },
+    "american.continue-charleston": {
+      "value": "繼續換牌",
+      "hash": "fb503fb1f4bd6c403426703112c0caf0ed92d8f3b7c01e4fc4c45d4c907787cb",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 281
+      },
+      "placeholders": []
+    },
+    "american.courtesy-help": {
+      "value": "向對家提出最多 3 張牌。雙方按較小的張數交換。",
+      "hash": "d21b6291714f3fab3d8572477e56da71583774de101cd2c1301d472b3e8d4707",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 284
+      },
+      "placeholders": []
+    },
+    "american.courtesy-pass": {
+      "value": "對家自願換牌",
+      "hash": "a76fa3d1df00c50c9bd0486278cf6948c7b172ecedb12bc8de6868a59ba8782e",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 170
+      },
+      "placeholders": []
+    },
+    "american.cpu": {
+      "value": "電腦 {0}",
+      "hash": "ceaa5d7daec32134e489034c8236234ea30b5465ad4a33125c7f3b8c0cc85eaa",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 25
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.craks": {
+      "value": "萬",
+      "hash": "2dd0212b868c040c8020301caeb5e63a501f81d7098961c7fdad6f761f3d6556",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 30
+      },
+      "placeholders": []
+    },
+    "american.dead-explanation": {
+      "value": "亮出這組牌後將無法組成卡上的任何剩餘牌型，認領會使本手失去和牌資格。",
+      "hash": "e4227fbd9e54906d18647099aa89cb2eb477d7b0acde68bf8f26b47ab60c6773",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 299
+      },
+      "placeholders": []
+    },
+    "american.dead-hand": {
+      "value": "失去和牌資格",
+      "hash": "21ab13e82deb6752ff49ab70cd5a13525873b561b842802a93c043adbd8db590",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 234
+      },
+      "placeholders": []
+    },
+    "american.dealer": {
+      "value": "{0} · 東家",
+      "hash": "47b2c3bebcd6f881659771ac0ffb63f22287cc34c733502d7bc689452fb6eaf4",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 232
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.discard": {
+      "value": "打出",
+      "hash": "eb1a70e39274bb762b5d7c1adb5debeea2b05e12af28207f21a375b596853273",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 305
+      },
+      "placeholders": []
+    },
+    "american.discard-help": {
+      "value": "選擇一張牌打出或用於交換。",
+      "hash": "08c659cfef4f66377d1fd5dd19bd74363f6990ded347d0868db7971066ced6f6",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 303
+      },
+      "placeholders": []
+    },
+    "american.discards": {
+      "value": "棄牌",
+      "hash": "1135aef0dae141df38b03868478b0877f14291ac0fa783c57298619a94ac255e",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 254
+      },
+      "placeholders": []
+    },
+    "american.dots": {
+      "value": "筒",
+      "hash": "6de335fa213a8df72850d1e171df9465178a8221559d3222c6361d5a1605238f",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 30
+      },
+      "placeholders": []
+    },
+    "american.east-wind": {
+      "value": "東風",
+      "hash": "f1f5f17d6be002e2c6839cfd493d0e395659dd912132c8f24b9e2970de63faf0",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 34
+      },
+      "placeholders": []
+    },
+    "american.exchange-joker": {
+      "value": "換取百搭牌 · {0} · 第 {1} 組",
+      "hash": "ddcc0e277d5a3f28f346c8c221ca498f8857034b384c81330946c2b0fe73773d",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 314
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "american.final-standings": {
+      "value": "最終排名",
+      "hash": "27f18ca3c72eb04b2c11c41ca7fba1a9d70980128616352a07fd72a9d0804932",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 101
+      },
+      "placeholders": []
+    },
+    "american.first-across": {
+      "value": "第一輪：傳對家",
+      "hash": "6c2a49a1b54821ac730136b0482f95df219ac1cc7223ccab562189459dbc1ffb",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 165
+      },
+      "placeholders": []
+    },
+    "american.first-left": {
+      "value": "第一輪：傳左",
+      "hash": "60b215b556fab3d47038c82c1529143ad1391b030d63d64deac698330e343950",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 164
+      },
+      "placeholders": []
+    },
+    "american.first-right": {
+      "value": "第一輪：傳右",
+      "hash": "18ccd7a7e9531636b813d548372a8d03f3dc8a11f999c03d1190957f8574b631",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 163
+      },
+      "placeholders": []
+    },
+    "american.flower": {
+      "value": "花牌",
+      "hash": "77dc2a655f8ea639869e6d7bf1b33900484efc9e186db21167302588f630a05a",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 37
+      },
+      "placeholders": []
+    },
+    "american.four-hands": {
+      "value": "四手",
+      "hash": "6b641fdd12ec713cf9a33402973e9cb21c21a60c5192c8947ccedc17efc67a5a",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1154
+      },
+      "placeholders": []
+    },
+    "american.green-dragon": {
+      "value": "發財",
+      "hash": "99381358976ad85d152e52cbbab05726315a01c262ab5d73c00c4b94f8546cf6",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 36
+      },
+      "placeholders": []
+    },
+    "american.hand": {
+      "value": "第 {0} 手，共 {1} 手",
+      "hash": "99a0c1d3a7fa7a960622cd0800434624789f7cd5c4e960a153c18168c41beeb2",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 60
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "american.hand-complete": {
+      "value": "本手結束",
+      "hash": "70a2b4f2935af4cd501d86d6a16a566f650c8bddb0e524f2f2718d4a6b359e26",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 173
+      },
+      "placeholders": []
+    },
+    "american.joker": {
+      "value": "百搭牌",
+      "hash": "d7439d3523e0e58910dbcfb9e8edda0b5882e705f6f4143158052ff8ea5593e6",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 37
+      },
+      "placeholders": []
+    },
+    "american.jokerless-value": {
+      "value": "牌型分值 {0} · 無百搭分值 {1}",
+      "hash": "ff8757415baf325f922b3a86fdaf3f18855fc91adb4b47d840440b7fad2b31da",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 85
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "american.last-right": {
+      "value": "第二輪：傳右",
+      "hash": "0ba88eec945011b29abbbea97cfe821cc4ce3e5146fbc45cfd270e1cc6c07a66",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 163
+      },
+      "placeholders": []
+    },
+    "american.latest-discard": {
+      "value": "{0} 打出了",
+      "hash": "dd3f4f45e2e3c49ab8417c6023a175aeb727b3262362c42f22503409319eac88",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 248
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.mahjong-line": {
+      "value": "和牌 · {0}",
+      "hash": "8f4da56ba65611ceedf89c8e272e7d682b66abe453d8a401bebb2f0277af9d91",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 289
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.match-complete": {
+      "value": "比賽結束",
+      "hash": "f7a6ed736f5195a35597907417c43e9482e7a199a79f13ae925e812fce99b1c7",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 174
+      },
+      "placeholders": []
+    },
+    "american.match-results": {
+      "value": "比賽結果",
+      "hash": "9d9e060b386b98ced93cf819f8fcf08a6b9b4c4a8df9af17571d7846e37a908b",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 191
+      },
+      "placeholders": []
+    },
+    "american.next-hand": {
+      "value": "下一手",
+      "hash": "169de4c242d46540fcff9bb5787e66e054962fc7538c86225c332528116db856",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 191
+      },
+      "placeholders": []
+    },
+    "american.north-wind": {
+      "value": "北風",
+      "hash": "4a245d28ce78b53ab2e02aad4dacb747fcc7f155edf343f8ece9363f27cecddc",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 35
+      },
+      "placeholders": []
+    },
+    "american.number-tile": {
+      "value": "{0}{1}",
+      "hash": "9fea8201753aa74d07526b957c3b193baf893f3246074b750a113588c55dedc7",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 31
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "american.offer": {
+      "value": "提出 {0} 張",
+      "hash": "18aea06785dc68857a43c6c6e411c29cde21e05178a5ac1108f200730a82d296",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 285
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.pass-blind": {
+      "value": "傳 {0} 張 · 盲傳 {1} 張",
+      "hash": "3e8e212521c8ddd9a3ce5a4db112097dd87b2fe64d57dbbcfea11e3d00e4d860",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 274
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "american.pass-help": {
+      "value": "選擇 3 張傳出。百搭牌留在手中。",
+      "hash": "1e0793a2c3ef09aabd579e6d24d8a32dc76ca70be25c0222b9d99cc4c4c330c1",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 272
+      },
+      "placeholders": []
+    },
+    "american.pass-selected": {
+      "value": "傳出已選牌（{0}/3）",
+      "hash": "df58a409f7b550d39b0a0ef70739ae0d6022f2dd4655de8df8a7713558eb7523",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 275
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.practice-card-name": {
+      "value": "Open Mahjong 練習卡",
+      "hash": "8da3e2ce435e5ff05d4383579d97a0ba44741cccc7862fd6116658330406eecf",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1153
+      },
+      "placeholders": []
+    },
+    "american.recorded-matches": {
+      "value": "已記錄比賽 · {0}",
+      "hash": "c1c5680f649ffeebde19deb1404e3aab73846dc2f49fbce8035bca708f04d937",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 2313
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.red-dragon": {
+      "value": "紅中",
+      "hash": "4823595f2ab4c100d330671138b3ad09f4d25dd434c8dc88b9f0c343ce63b09f",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 37
+      },
+      "placeholders": []
+    },
+    "american.second-across": {
+      "value": "第二輪：傳對家",
+      "hash": "67f0e917c85249fa25def17fedea9f5311bc0850dd44fb1b7d3cae386eba1e98",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 165
+      },
+      "placeholders": []
+    },
+    "american.second-charleston": {
+      "value": "第二輪換牌",
+      "hash": "ed1d08c7c8ad65870cff715315e0b2e6c0d73a092de27b15a01d31a81f608560",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 169
+      },
+      "placeholders": []
+    },
+    "american.second-left": {
+      "value": "第二輪：傳左",
+      "hash": "bfed5baf134a66695b6d96ee27efb60a2a196d50e2810e7b19d5411b66b7cfd1",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 164
+      },
+      "placeholders": []
+    },
+    "american.skip-courtesy": {
+      "value": "跳過對家換牌",
+      "hash": "48db2ffb87c22b294d905963d4806bee8353915c4bf837ad2093791767814d89",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 285
+      },
+      "placeholders": []
+    },
+    "american.south-wind": {
+      "value": "南風",
+      "hash": "67228735feb4126f71c1497b9b8d1323d0e22c1bdd0ab28934a8dd7a38c2b92d",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 34
+      },
+      "placeholders": []
+    },
+    "american.standing": {
+      "value": "你排第 {0}",
+      "hash": "566d90eba71b7d9c5b69b464a5836a9a66b8815087715ea06869d1a08af3356c",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1472
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.stop-charleston": {
+      "value": "結束換牌",
+      "hash": "6f54eefe3aafa6b5fca07bcd90ad439ea9a0e2ccd0ffe1c7d4f1e4021678aab5",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 282
+      },
+      "placeholders": []
+    },
+    "american.variant-selection": {
+      "value": "遊戲規則 · {0}",
+      "hash": "7b6886f26b6135074162cb4398fe5d6d3df6fa596a817c82ca59fed1ce8ee46e",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 1271
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.vote-help": {
+      "value": "四位玩家全部同意才會進入第二輪換牌。",
+      "hash": "4f424d7a6cc1f256cc8e81ceeb2fb7c869d619836a0108aebfa380d2dc7ab7fe",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 280
+      },
+      "placeholders": []
+    },
+    "american.wall-count": {
+      "value": "牌牆 {0} 張",
+      "hash": "d3243b36253b33822c09ff9b8bfa4528eda69d7c6b489b8db914cdb869a29174",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 196
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.wall-game": {
+      "value": "流局。無分數支付。",
+      "hash": "bc8021e209d18d48fd3a4002f7ce40d081e8e8eb132054311126ecc525bf43b3",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 63
+      },
+      "placeholders": []
+    },
+    "american.west-wind": {
+      "value": "西風",
+      "hash": "ed126300ecedf108ed66d55c75bffb6ccde898b2b26d06e67672cd37a6e83086",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 35
+      },
+      "placeholders": []
+    },
+    "american.white-dragon": {
+      "value": "白板",
+      "hash": "eb7081c7c48070f287b9318311c2cb80a6df2a8f065aaedad204a7dcde9bfec5",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 36
+      },
+      "placeholders": []
+    },
+    "american.won-discard": {
+      "value": "{0} 和了 {1} 的棄牌。",
+      "hash": "b031bf07c751ddeb70efd5083816b899539a81947e3aa9d31d38bf2e5cec9100",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 70
+      },
+      "placeholders": [
+        "0",
+        "1"
+      ]
+    },
+    "american.won-self-pick": {
+      "value": "{0} 自摸和牌。",
+      "hash": "bf30ca9aaf9496974188566b3a860d3c26517832df6c3f9664a7c35834c2e724",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 69
+      },
+      "placeholders": [
+        "0"
+      ]
+    },
+    "american.your-hand-dead": {
+      "value": "本手已失去和牌資格。",
+      "hash": "8da400fbbd808249cb7be71c2637ee26e9b76148688ee2b34a47326dc1194b3c",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 189
+      },
+      "placeholders": []
+    },
+    "american.your-rack": {
+      "value": "你的手牌",
+      "hash": "fb0130563b8d38482e53b5ea513849e3b98a6f2c24b1526fa2b90befd3ec73bb",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 201
+      },
+      "placeholders": []
+    },
+    "american.your-turn": {
+      "value": "輪到你",
+      "hash": "f2d1457382e5d95b7dce2e9f348cec539c38b08428e6ebd659a62e694cb4096f",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 171
+      },
+      "placeholders": []
+    },
     "analyze.a-blunder-the-coachs-verdict-is-dama-with-the-le": {
       "value": "失誤：教練判定為放銃，且發生在領先者牌局後段。",
       "hash": "dcc8740513795476e053cab19eb192b847c48ed8dc867f5ab927a4c09f54cf74",
@@ -567,16 +1269,6 @@
       },
       "placeholders": []
     },
-    "analyze.declare-riichi": {
-      "value": "立直",
-      "hash": "c32eca91c6aa8cbd00276864d2f1f0e90de3ae30b31e329ded224a8b4587990c",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 892
-      },
-      "placeholders": []
-    },
     "analyze.declared-ankan": {
       "value": "宣告暗槓",
       "hash": "3367320a1a11395f2edb57e345e97d0121e347ca309eb20f32dc0ba7f78c00d1",
@@ -604,16 +1296,6 @@
       "source": {
         "file": "analyze-ui.ts",
         "line": 874
-      },
-      "placeholders": []
-    },
-    "analyze.declared-riichi": {
-      "value": "宣告立直",
-      "hash": "0d8d05a7f141884f1e5288e6d47fc8010277485eb0a82ef5f4a1ae892393fcb3",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 888
       },
       "placeholders": []
     },
@@ -1531,26 +2213,6 @@
       },
       "placeholders": []
     },
-    "analyze.stay-silent": {
-      "value": "保持沉默",
-      "hash": "e62aa5770ec51c9ee910581f12f2bb348d7cae127c256794407806710214988b",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 892
-      },
-      "placeholders": []
-    },
-    "analyze.stayed-silent": {
-      "value": "保持沉默",
-      "hash": "807ed089da34e172853e3952a72cd377d0b18684b51bafb541fafc03eca00075",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 888
-      },
-      "placeholders": []
-    },
     "analyze.stayed-silent-coach-declare": {
       "value": "保持沉默 · 教練建議：宣告",
       "hash": "0acdde33730c211a87f5a5db65a3397448e4b0c8fb80dbd781ba67c3b5f74c8e",
@@ -2456,20 +3118,6 @@
       ],
       "dynamic": true
     },
-    "analyze.v-dama-ron-0-riichi-ron-1-3": {
-      "value": "門前榮和 {0} · 立直榮和 {1}",
-      "hash": "bd6ee4c30f2b7129b90e72822aedfcd214267ae7295d7fb65c371307ed38b14d",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 894
-      },
-      "placeholders": [
-        "0",
-        "1"
-      ],
-      "dynamic": true
-    },
     "analyze.v-declare-kan-0": {
       "value": "宣告槓 · {0}",
       "hash": "76f4143140341c3c950241a68bdeb62c806a87f3e9acf90a4a34d60739d7b244",
@@ -2529,21 +3177,6 @@
       },
       "placeholders": [
         "0"
-      ],
-      "dynamic": true
-    },
-    "analyze.v-discard-0-1-the-discard-itself-graded-2": {
-      "value": "捨牌 {0} · {1}。此捨牌本身評分為 {2}。",
-      "hash": "f63f5a0ab251ed055fb484ec84fd4a681c8ad8fe0b47cd93df6b8533e8feaed9",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 885
-      },
-      "placeholders": [
-        "0",
-        "1",
-        "2"
       ],
       "dynamic": true
     },
@@ -2972,19 +3605,6 @@
       "placeholders": [
         "0",
         "1"
-      ],
-      "dynamic": true
-    },
-    "analyze.v-wait-0-2": {
-      "value": "聽 {0}",
-      "hash": "a0d71ff9f9510fbc24aa6cc923ada73d3708ecd9bf5e2962eb4a79d303ed6258",
-      "status": "draft",
-      "source": {
-        "file": "analyze-ui.ts",
-        "line": 883
-      },
-      "placeholders": [
-        "0"
       ],
       "dynamic": true
     },
@@ -5189,16 +5809,6 @@
       },
       "placeholders": []
     },
-    "learn.american.card.practice-card-an-original-training-card-not-the": {
-      "value": "練習牌——原創訓練用牌，非美國國家麻將聯盟（NMJL）官方牌",
-      "hash": "5544304cb9d22d4ccb348e7bbc10f3167c9d45188454993ad0e1aacb882d5130",
-      "status": "draft",
-      "source": {
-        "file": "education/american-card.ts",
-        "line": 15
-      },
-      "placeholders": []
-    },
     "learn.american.card.q-c-meaning.choice0": {
       "value": "持有花牌",
       "hash": "c1e38041a505bcae3ce725008eedff623ac0200a73cbb28f3d00ae57c3bcd1f9",
@@ -5920,14 +6530,14 @@
       "placeholders": []
     },
     "learn.american.charleston.step03.text": {
-      "value": "第二半的傳牌方向為：向左、對面、向右——即第一半的逆向進行。第一半三輪傳牌結束後，全桌可共同協議終止，直接跳過第二半。但必須全桌一致同意才能停止：只要有一人希望進行第二半，就必須執行。多數新手桌在學習階段通常會完整跳完兩半。",
-      "hash": "db150ccc3342cd90716051ac613151afd21480345584924ff8d13edd6c64b544",
-      "status": "draft",
+      "value": "第二輪按左、對家、右的順序傳牌，方向與第一輪相反。第一輪傳牌三次後，四位玩家必須全部同意才能開始第二輪。只要有一位要求停止，就跳過第二輪。新手通常會練習兩個回合。",
+      "hash": "73d487b7760a6cb1e9e39784ca9c261c58862327d225361e63298912928f8883",
       "source": {
         "file": "education/american-lessons.ts",
-        "line": 487
+        "line": 484
       },
-      "placeholders": []
+      "placeholders": [],
+      "status": "draft"
     },
     "learn.american.charleston.step04.text": {
       "value": "你該傳哪些牌？本課有明確的傳牌規則，本課及第十一課的練習皆依此評分。傳出偏離模式者：即與你考慮的所有牌型皆不契合、在花色或數字上皆脫離你所聚焦的牌群之牌。傳出孤立無依者：非對子，也不屬於你保留的牌群——即使某張牌在數字上緊鄰你保留的牌，只要它不屬於你正在組建的任何牌型，仍屬孤立。若可能，盡量每門花色各傳一張，避免單一鄰座收到現成的牌群。若有更好選擇，切勿為傳牌而拆對子：對子距離刻子僅一步之遙，且重建對子往往是許多牌型中最困難的部分。當別無選擇——即你所有可捨棄的牌皆已成對時——對子中的牌有時反而是正確選擇：拆掉最無用的對子，從中傳出一張。保留靠近你牌群的牌。另有一條凌駕所有策略之上的鐵則：百搭牌絕不可傳出。任何傳牌階段皆不可，永遠不可——若你原定的三張傳牌中包含百搭牌，請另選一張，哪怕它再怎麼不符合規劃。",
@@ -5940,12 +6550,12 @@
       "placeholders": []
     },
     "learn.american.charleston.step05.text": {
-      "value": "偶爾你手上可捨棄的牌少於三張。此時你可進行盲傳：從即將傳來的牌中取出一至三張，不看內容即轉傳出去。盲傳即「閉眼傳牌」——你放棄的是未知牌張，而非破壞自己正在組建的牌。此法最常見於第二半的第一輪傳牌，因此時手牌已緊密圍繞特定牌型展開。有兩項限制確保其公平性：你只能取用傳來的牌——絕不可取自自己牌架；盲傳亦不得違反「百搭牌絕不可傳」之鐵則：此規則約束的是你手中可見的牌。盲傳的牌張面朝下、你無法辨識內容——不看內容直接轉傳，正是盲傳的本意；而你牌架上的百搭牌，絕不會出現在盲傳之中。",
-      "hash": "0bfe3ddc5fc2c91017878d0b1dead98d4d41fa7dde3f3e68e2f69d764393eaf5",
+      "value": "有時手裡沒有三張捨得傳出的牌。此時可以盲傳，把即將收到的一至三張牌不看就繼續傳給下一家。每輪最後一次傳牌可盲傳，即第一輪傳左和第二輪傳右。盲傳只用傳給你的牌，不用自己架上的牌。你手裡看得到的百搭牌絕不能傳出去。",
+      "hash": "f27b21b16092cac51ad0485023416a435590b4702f88bc4b2f45800d6cdf43d9",
       "status": "draft",
       "source": {
         "file": "education/american-lessons.ts",
-        "line": 493
+        "line": 490
       },
       "placeholders": []
     },
@@ -7276,6 +7886,16 @@
       "source": {
         "file": "education/american-lessons.ts",
         "line": 799
+      },
+      "placeholders": []
+    },
+    "learn.american.learn-with-the-same-practice-card-used-in-solo-p": {
+      "value": "使用與單人遊戲相同的練習卡學習。",
+      "hash": "cbd34c695cd314c43e03e2c2a159af25ceaccd288007bd7588fa56b940078f53",
+      "status": "draft",
+      "source": {
+        "file": "education/american.ts",
+        "line": 21
       },
       "placeholders": []
     },
@@ -10426,16 +11046,6 @@
       "source": {
         "file": "education/american.ts",
         "line": 37
-      },
-      "placeholders": []
-    },
-    "learn.american.training-only-lessons-and-a-practice-card-there": {
-      "value": "僅供訓練：含課程與練習牌型表。此處無實際美國麻將對局。",
-      "hash": "817e1d1a2b179ca7a820cd0ab3a50e3b0c84aaa49661c402d778105c9750f428",
-      "status": "draft",
-      "source": {
-        "file": "education/american.ts",
-        "line": 23
       },
       "placeholders": []
     },
@@ -33128,8 +33738,8 @@
       "placeholders": []
     },
     "pages.learn.13": {
-      "value": "僅供訓練：含課程與練習牌型表。此處無實際美國麻將對局。",
-      "hash": "817e1d1a2b179ca7a820cd0ab3a50e3b0c84aaa49661c402d778105c9750f428",
+      "value": "使用與單人遊戲相同的練習卡學習。",
+      "hash": "cbd34c695cd314c43e03e2c2a159af25ceaccd288007bd7588fa56b940078f53",
       "status": "draft",
       "source": {
         "file": "public/public/learn/index.html",
@@ -42930,16 +43540,6 @@
       "source": {
         "file": "app.ts",
         "line": 185
-      },
-      "placeholders": []
-    },
-    "ui.app.training-only": {
-      "value": "僅供練習",
-      "hash": "d2d1db2a810fad32df7f50a7b9c9595c7b1417177f807949447b4e0256569d66",
-      "status": "draft",
-      "source": {
-        "file": "app.ts",
-        "line": 3830
       },
       "placeholders": []
     },

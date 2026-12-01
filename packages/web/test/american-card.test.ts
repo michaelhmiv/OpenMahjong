@@ -331,7 +331,7 @@ describe("learn: the American section", () => {
     await settle();
   }
 
-  it("carries the training-only marking, the card entry, and the 11 lesson rows", async () => {
+  it("carries the Practice Card, solo reference, and 11 lesson rows", async () => {
     new App(root);
     await settle();
     await openLearn();
@@ -339,9 +339,7 @@ describe("learn: the American section", () => {
     expect(section).toBeTruthy();
     const head = section.querySelector(".sechead")!;
     expect(head.querySelector(".secttl")?.textContent).toBe("American");
-    expect(head.querySelector(".lenbadge")?.textContent).toBe(
-      "TRAINING ONLY",
-    );
+    expect(head.querySelector(".lenbadge")).toBeNull();
     expect(head.querySelector(".seccount")?.textContent).toBe(
       "0 of 11 lessons done",
     );
@@ -419,15 +417,17 @@ describe("learn: the American section", () => {
     );
   });
 
-  it("there is no American game surface: Play offers no American", async () => {
+  it("opens American solo from the Play variant picker", async () => {
     new App(root);
     await settle();
-    const home = root.querySelector("#screen-home")!;
-    expect(home.textContent).not.toContain("American");
-    expect(
-      [...home.querySelectorAll("button")].some((b) =>
-        /american/i.test(b.textContent ?? ""),
-      ),
-    ).toBe(false);
+    root.querySelector<HTMLButtonElement>(".variant-picker-trigger")!.click();
+    const american = [...root.querySelectorAll<HTMLButtonElement>(".variant-picker-row")]
+      .find(button => button.firstElementChild?.textContent === "American");
+    expect(american).toBeTruthy();
+    american!.click();
+    root.querySelector<HTMLButtonElement>("#screen-home .play")!.click();
+    await settle();
+    expect(root.querySelector(".screen.active")?.id).toBe("screen-american-table");
+    expect(root.querySelector("[data-american-phase]")?.textContent).toBe("First Right");
   });
 });

@@ -14,6 +14,7 @@ import "./compact.css";
 /* Analyze (brief-analyze-v1) loads last: its board panels reuse the
    shipped board-review grammar on the medium tokens. */
 import "./analyze.css";
+import "./american.css";
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing #app root element");

@@ -1,11 +1,8 @@
 /**
  * American mahjong training lessons, format v2 (brief-american-training-v1).
  *
- * TRAINING ONLY: this track teaches the American game — its set, its
- * card, the Charleston, exposures and jokers — around the original
- * Open Mahjong Practice Card. There is no American game mode; the
- * lessons stand alone and never assume another variant's vocabulary
- * or rules. Every term is defined in plain words at first use in
+ * The lessons teach American Mahjong around the original Practice Card
+ * used in Solo Play. They stand alone and introduce each rule before use. Every term is defined in plain words at first use in
  * this track, in this order: tile, face and suit with the three
  * suits (lesson 1); winds, dragons, flowers, jokers, kinds and
  * copies (lesson 1); the card, groups — single, pair, pung, kong,
@@ -51,8 +48,8 @@
  * (variant-content.ts), so the shared runner and progress parser
  * handle it like any other track, and the Learn section's mounter
  * (american-lesson-ui.ts) runs it. The VariantId union deliberately
- * does not gain "american" — the union names playable variants and
- * this track has no game and no engine adapter — so the lesson
+ * does not gain "american" — the union names Chinese-family adapters and
+ * American play has its own engine — so the lesson
  * factory carries the one cast, and the mounter supplies the tile
  * inventory (AMERICAN_TILE_INVENTORY in education/american.ts).
  */
@@ -484,13 +481,13 @@ export const AMERICAN_LESSONS: VariantLesson[] = [
       text: "The Charleston has two halves of three passes each. The first Charleston passes right, then over, then left. Over means across the table, to the player opposite you. On every pass, each player places three tiles face-down in front of the receiving player, all four players passing at the same moment, then picks up the three tiles passed to them. Nobody may look at the tiles coming to them until their own pass has been sent.",
     },
     {
-      text: "The second Charleston passes left, then over, then right — the first half run backwards. After the first Charleston's three passes, the table may agree to stop and skip the second half entirely. But it takes the whole table to stop: if even one player wants the second Charleston, it is played. Most new tables simply dance both halves while they learn.",
+      text: "The second Charleston passes left, then over, then right — the first half run backwards. After the first Charleston's three passes, the second Charleston proceeds only if all four players agree. If even one player asks to stop, the table skips the second round. Most new tables simply dance both halves while they learn.",
     },
     {
       text: "What should you pass? There is a rule for it — the pass rule — and the drills in this lesson and lesson 11 grade by it. Pass tiles that are off-pattern: they fit no hand you are considering, stray tiles in suits and numbers your clusters do not touch. Pass tiles that stand alone: no pair, and no part in the clusters you are keeping — a tile may sit beside a kept tile in number and still stand alone, when it fits no hand you are building. Spread the pass one tile in each suit when you can, so no single neighbour receives a ready-made cluster. And never break a pair to make a pass when you have a better pass: a pair is halfway to a pung and the hardest part of many hands to rebuild. When nothing else is free — when every tile you could spare is paired — a tile from a pair is sometimes the right pass: break your least useful pair and pass from it. Keep tiles that sit near your clusters. And one rule stands above all strategy: a joker is never passed. Not in any pass, not ever — if your three pass tiles would include a joker, choose a different tile, however little it fits.",
     },
     {
-      text: "Once in a while you hold fewer than three tiles you can spare. Then you may make a blind pass: taking one, two or three of the tiles about to be passed to you and passing them onward without looking at them. A blind pass is a pass made blind — you give away unknown tiles rather than break the tiles you are keeping. It is most often used on the first pass of the second Charleston, when hands have tightened around a plan. Two limits keep it honest. You may take only from the tiles coming to you — never from your own rack. And a blind pass can never break the never-pass-a-joker rule: that rule governs tiles you hold and can see. Tiles passed blind are face-down and unknown to you — forwarding them sight unseen is exactly what the blind pass is for, and a joker on your own rack is never among them.",
+      text: "Once in a while you hold fewer than three tiles you can spare. Then you may make a blind pass: taking one, two or three of the tiles about to be passed to you and passing them onward without looking at them. A blind pass is a pass made blind — you give away unknown tiles rather than break the tiles you are keeping. Blind passes are allowed on First Left and Last Right, the final pass of each Charleston. Two limits keep it honest. You may take only from the tiles coming to you — never from your own rack. And a blind pass can never break the never-pass-a-joker rule: that rule governs tiles you hold and can see. Tiles passed blind are face-down and unknown to you — forwarding them sight unseen is exactly what the blind pass is for, and a joker on your own rack is never among them.",
     },
     {
       text: "After the Charleston comes one last optional trade, the courtesy pass: you and the player across from you may agree to swap tiles — one, two or three, the same number each way. Both players must agree, and either may refuse. The courtesy pass is a courtesy, not a right: ask, accept the answer, and play on. With that, the Charleston is over and East makes the first discard.",
@@ -620,7 +617,7 @@ export const AMERICAN_LESSONS: VariantLesson[] = [
               held: Readonly<Record<number, number>>,
             ): number =>
               practiceCardHand(id).groups.reduce(
-                (sum, g) => sum + Math.min(held[g.rank!] ?? 0, g.count),
+                (sum, g) => sum + (g.kind === "number" ? Math.min(held[g.rank] ?? 0, g.count) : 0),
                 0,
               );
             const lowToGo =
@@ -648,7 +645,7 @@ export const AMERICAN_LESSONS: VariantLesson[] = [
           verify: counted(() => {
             const held: Record<number, number> = { 2: 2, 4: 2, 6: 3, 8: 3 };
             return practiceCardHand("EV-1").groups.reduce(
-              (sum, g) => sum + Math.min(held[g.rank!] ?? 0, g.count),
+              (sum, g) => sum + (g.kind === "number" ? Math.min(held[g.rank] ?? 0, g.count) : 0),
               0,
             );
           }),

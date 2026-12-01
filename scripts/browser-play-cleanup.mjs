@@ -61,7 +61,7 @@ try {
       return {
         play: rect("#screen-home .play"),
         wordmark: rect("#screen-home .wordmark"),
-        variantSeg: rect("#screen-home .play-variant-seg"),
+        variantSeg: rect("#screen-home .variant-picker-trigger"),
         lengthSeg: rect("#screen-home .playbody > .seg:not(.play-mode-seg)"),
         guidedRow: rect("#screen-home .growrow"),
         modeSeg: rect("#screen-home .play-mode-seg"),

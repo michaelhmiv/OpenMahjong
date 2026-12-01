@@ -1,6 +1,6 @@
 # Executable variant adapters
 
-Status, 2026-11-17: Riichi retains its existing controller and historical engines. Hong Kong Old Style, MCR WMO 2006 and Taiwanese Every-flower now have executable, engine-three profiles. American is a payment helper only. Photo recognition is excluded. See the [approved program](../implementation-program.md) for the owner's process exception and [verification](../audit/program-verification.md) for actual checks.
+Status, 2026-11-17: Riichi retains its existing controller and historical engines. Hong Kong Old Style, MCR WMO 2006 and Taiwanese Every-flower now have executable, engine-three profiles. [American solo play](../rules/american-practice-card.md) uses a separate engine, the original Practice Card, and schema-four records. Photo recognition is excluded. See the [approved program](../implementation-program.md) for the owner's process exception and [verification](../audit/program-verification.md) for actual checks.
 
 `engine/src/variants/types.ts` defines the adapter boundary. Adapters own inventory, standing size, winning structure, score, payments, legal contexts, public projection, replacement semantics and dealer progression. Taiwanese's per-match restriction state is created fresh by the registry; it is never shared across independent games. The common Chinese-family coordinator shares proven packet dealing, physical identities, calls and event transport without executing the Riichi state machine.
 

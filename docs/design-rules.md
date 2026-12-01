@@ -332,8 +332,7 @@ records the shell the renderings specify.)
   is precious; the board and its tools get all of it.
 - Play is the former landing, restructured: wordmark (alone, per
   section 7), the section-4 fan, the motif row in the fresh state,
-  the Continue card when a game is in progress, the variant segment
-  control, the length segment control, the guided row, Play, the
+  the Continue card when a game is in progress, the variant chooser, the length segment control, the guided row, Play, the
   Solo/Online segment (§20), the in-person calculator entry (§14),
   the record strip when the account has at least one finished game
   (at zero games it does not render, exactly as for signed-out
@@ -341,11 +340,12 @@ records the shell the renderings specify.)
   at the foot (section 2's geometry unchanged). The tile-back wall
   that shipped at the Play foot is REMOVED (Play cleanup v1,
   2026-11-19): the section-4 fan is the screen's one tile moment.
-  Sign-in lives on More, never on Play. The variant picker is a
-  `.seg` control with content-sized segments and 12px labels — the
-  four shipped names (Riichi, Hong Kong Old Style, MCR, Taiwanese)
-  do not fit four-across at the segment control's 14px (approved
-  rendering play-picker-v1, option B, 2026-11-17).
+  Sign-in lives on More. The solo Play variant control opens a bottom
+  sheet containing all five variants. The trigger fills the Play
+  column, rows have 48px minimum height, and the selected row uses
+  the §15 face tint. American is labeled Solo in this sheet. The
+  sheet dismisses via Escape or scrim and returns focus to its trigger.
+  Approved at 390×844 for issue #129.
 - Play stack discipline (Play cleanup v1, approved 2026-11-19):
   one column, one rhythm. Every block in the Play stack takes the
   full column width (334px at the 390 stage); no centred pills or

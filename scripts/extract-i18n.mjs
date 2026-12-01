@@ -88,6 +88,7 @@ const LABEL_HELPERS = new Map([
 const FILE_HELPERS = {
   "practice-ui.ts": new Map([["el", [2]], ["hand", [1]]]),
   "review-ui.ts": new Map([["node", [2]]]),
+  "american-table-ui.ts": new Map([["node", [2]], ["button", [0]]]),
   // analyze-ui.ts el(tag, className, text) — text is arg 2, not 1
   // (same shape as practice-ui's el).
   "analyze-ui.ts": new Map([["el", [2]]]),
@@ -144,6 +145,7 @@ const FILE_NAMESPACES = {
   "variant-table-ui.ts": "play.variant",
   "variant-board-ui.ts": "play.variant",
   "american-card-ui.ts": "learn.american.ui",
+  "american-table-ui.ts": "american",
   "american-lesson-ui.ts": "learn.american.ui",
   "tile-info.ts": "ui.tiles",
   "app.ts": "ui.app",
@@ -1453,13 +1455,13 @@ function innerHtmlFragments(html) {
 
 /**
  * The Practice Card's copy lives in data, not code:
- * packages/web/src/education/practice-card.json (title, label, section
+ * packages/engine/src/american/practice-card.json (title, label, section
  * names/blurbs, hand descriptions, notation key). The typed view in
  * american-card.ts reads it verbatim, so this is the canonical copy.
  */
 function extractPracticeCard() {
   const card = JSON.parse(
-    readFileSync(resolve(WEB, "src/education/practice-card.json"), "utf8"),
+    readFileSync(resolve(WEB, "../engine/src/american/practice-card.json"), "utf8"),
   ).card;
   const file = "src/education/practice-card.json";
   const put = (key, value) => {

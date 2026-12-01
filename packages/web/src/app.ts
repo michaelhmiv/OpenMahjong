@@ -11,6 +11,8 @@
 
 import {
   doraFromIndicator,
+  AMERICAN_MATCH_HANDS,
+  americanStandings,
   tileTypeName,
   type CallAction,
   type GameEvent,
@@ -99,6 +101,8 @@ import { readTables, deleteTableAccountCache, rememberTableAccount, offlineTable
 import { VariantRunner } from "./variant-runner.js";
 import { variantHomeHand } from "./variant-motifs.js";
 import { mountVariantTable } from "./variant-table-ui.js";
+import { AmericanRunner } from "./american-runner.js";
+import { americanSeatName, mountAmericanTable, renderAmericanHistory } from "./american-table-ui.js";
 import { mountVariantEducation } from "./variant-education-ui.js";
 import { mountAmericanCard } from "./american-card-ui.js";
 import { registerAmericanLessons } from "./american-lesson-ui.js";
@@ -546,6 +550,8 @@ type ScreenName =
   | "privacy"
   | "language"
   | "variant-table"
+  | "american-table"
+  | "american-history"
   | "variant-learn"
   | "american-card"
   | "american-lesson"
@@ -561,6 +567,8 @@ type ScreenName =
 
 /** The four tab roots of the app shell (approved 2026-11-16). The
  *  "home" screen is the Play tab. */
+type PlayVariant = VariantId | "riichi" | "american";
+
 type TabRoot = "home" | "learn" | "games" | "more";
 const TAB_ROOTS: readonly TabRoot[] = ["home", "learn", "games", "more"];
 
@@ -677,14 +685,19 @@ export class App {
   private readonly sound = new ClickSound();
   private runner: GameRunner | null = null;
   private variantRunner: VariantRunner | null = null;
+  private americanRunner: AmericanRunner | null = null;
+  private americanHistoryRunner: AmericanRunner | null = null;
+  private americanUI: { destroy(): void } | null = null;
+  private americanCardReturn: "learn" | "american-table" = "learn";
+  private closeVariantPicker: (() => void) | null = null;
   private variantUI: {destroy():void} | null = null;
   private variantEducationUI: {destroy():void} | null = null;
   private americanCardUI: {destroy():void} | null = null;
   private americanLessonUI: {destroy():void} | null = null;
   private americanLessonId: string | undefined;
-  private variantChoice: VariantId | "riichi" = "riichi";
+  private variantChoice: PlayVariant = "riichi";
   private variantLength: VariantLength = "full";
-  private historyVariant: VariantId | "riichi" = "riichi";
+  private historyVariant: PlayVariant = "riichi";
   private variantProgress: VariantLearningProgress = emptyVariantProgress();
   private variantLessonId: string | undefined;
   private variantLearningId: VariantId = "hong-kong";
@@ -878,7 +891,7 @@ export class App {
     this.root.append(this.stage);
     const screensWrap = h("div", { class: "screens" });
     this.stage.append(screensWrap);
-    for (const name of ["home", "table", "rules", "about", "privacy", "language", "variant-table", "variant-learn", "american-card", "american-lesson", "tables", "details", "results", "games", "learn", "practice", "review", "analyze", "more"] as ScreenName[]) {
+    for (const name of ["home", "table", "rules", "about", "privacy", "language", "variant-table", "american-table", "american-history", "variant-learn", "american-card", "american-lesson", "tables", "details", "results", "games", "learn", "practice", "review", "analyze", "more"] as ScreenName[]) {
       const s = h("section", { class: "screen", id: `screen-${name}` });
       this.screens.set(name, s);
       screensWrap.append(s);
@@ -955,6 +968,7 @@ export class App {
 
   private showScreen(name: ScreenName, pushHistory = true): void {
     const previous = this.currentScreen;
+    if (name !== "home") this.closeVariantPicker?.();
     this.currentScreen = name;
     this.fit();
     if (pushHistory) {
@@ -991,6 +1005,13 @@ export class App {
     if (name === "details") this.renderGameDetail();
     if (name === "tables") this.renderInPerson();
     if (name === "variant-table") this.renderVariantTable();
+    if (name === "american-table") this.renderAmericanTable();
+    if (name === "american-history" && this.americanHistoryRunner) {
+      const runner = this.americanHistoryRunner;
+      renderAmericanHistory(this.screens.get("american-history")!, runner.view().results, runner.humanSeat,
+        tile => this.learningTile(tile), () => this.showScreen("games"));
+    }
+    if (previous === "american-table" && name !== "american-table") { this.americanUI?.destroy(); this.americanUI = null; }
     if (name === "variant-learn") this.renderVariantEducation();
     if (name === "american-card") this.renderAmericanCard();
     if (name === "american-lesson") this.renderAmericanLesson();
@@ -1048,6 +1069,10 @@ export class App {
       case "results":
         this.showScreen("home");
         break;
+      case "american-history":
+        this.showScreen("games");
+        break;
+      case "american-table":
       case "variant-table":
         this.showScreen("home");
         break;
@@ -1055,6 +1080,8 @@ export class App {
         this.showScreen(this.variantReturnReview ? "review" : "learn");
         break;
       case "american-card":
+        this.showScreen(this.americanCardReturn);
+        break;
       case "american-lesson":
         this.showScreen("learn");
         break;
@@ -1120,76 +1147,40 @@ export class App {
     if (summary) body.append(this.continueCardEl(summary));
     else body.append(this.motifRowEl());
 
-    const releases = VARIANT_RELEASES.filter(v => v.released);
-    if (releases.length) {
-      // Variant picker: a .seg control, not a select (approved rendering
-      // play-picker-v1 option B, Michael 2026-11-17; design rules
-      // section 6). Content-sized segments at 12px so the four shipped
-      // names fit four-across; radio-group semantics with roving
-      // tabindex and arrow-key movement, matching the old select's
-      // behaviour exactly (set variantChoice, re-render).
-      const wrap = h("div", { class: "play-variant-label" }, tx("ui.app.variant", "Variant"));
-      const picker = h("div", { class: "seg play-variant-seg", role: "radiogroup", "aria-label": tx("ui.app.play-variant", "Play variant") });
-      const choices: [VariantId | "riichi", string][] = [
-        ["riichi", tx("ui.app.riichi", "Riichi")],
-        ...releases.map(v => [v.id, releaseName(v)] as [VariantId | "riichi", string]),
-      ];
-      const choose = (id: VariantId | "riichi") => {
-        if (this.variantChoice === id) return;
-        this.variantChoice = id;
-        this.renderPlay();
-      };
-      choices.forEach(([id, name], i) => {
-        const selected = this.variantChoice === id;
-        const b = h("button", {
-          type: "button",
-          class: selected ? "on" : "",
-          role: "radio",
-          "aria-checked": String(selected),
-          tabindex: selected ? "0" : "-1",
-        }, name);
-        b.addEventListener("click", () => choose(id));
-        b.addEventListener("keydown", (ev) => {
-          let next: number | null = null;
-          if (ev.key === "ArrowRight" || ev.key === "ArrowDown") next = (i + 1) % choices.length;
-          else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") next = (i + choices.length - 1) % choices.length;
-          else if (ev.key === tx("ui.app.home", "Home")) next = 0;
-          else if (ev.key === "End") next = choices.length - 1;
-          if (next === null || next === i) return;
-          ev.preventDefault();
-          choose(choices[next]![0]);
-          // renderPlay rebuilt the seg; move focus to the new selection.
-          el.querySelectorAll<HTMLButtonElement>(".play-variant-seg button")[next]?.focus();
+    body.append(this.variantPickerEl());
+    if (this.variantChoice === "american") {
+      body.append(
+        h("p", { class: "american-setup" }, tx("american.practice-card-name", "Open Mahjong Practice Card")),
+        h("p", { class: "american-setup" }, tx("american.four-hands", "Four hands")),
+      );
+    } else {
+      const seg = h("div", { class: "seg" });
+      const mkSeg = (label: string, len: GameLength) => {
+        const b = h("button", { class: this.settings.lastLength === len ? "on" : "" }, label);
+        b.addEventListener("click", () => {
+          this.settings = { ...this.settings, lastLength: len };
+          this.persistSettings();
+          this.renderPlay();
         });
-        picker.append(b);
-      });
-      wrap.append(picker);
-      body.append(wrap);
-    }
-    const seg = h("div", { class: "seg" });
-    const mkSeg = (label: string, len: GameLength) => {
-      const b = h("button", { class: this.settings.lastLength === len ? "on" : "" }, label);
-      b.addEventListener("click", () => {
-        this.settings = { ...this.settings, lastLength: len };
-        this.persistSettings();
-        this.renderPlay();
-      });
-      return b;
-    };
-    if (this.variantChoice === "riichi") seg.append(mkSeg(tx("ui.app.east-only", "East only"), "east"), mkSeg(tx("ui.app.east-south", "East + South"), "south"));
-    else for (const [length,label] of [["east",tx("ui.app.east", "East")],["south",tx("ui.app.east-south", "East + South")],["full",tx("ui.app.four-rounds", "Four rounds")]] as const) {
-      const b=h("button",{class:this.variantLength===length?"on":""},label);
-      b.addEventListener("click",()=>{this.variantLength=length;this.renderPlay();});seg.append(b);
-    }
-    body.append(seg);
+        return b;
+      };
+      if (this.variantChoice === "riichi") seg.append(mkSeg(tx("ui.app.east-only", "East only"), "east"), mkSeg(tx("ui.app.east-south", "East + South"), "south"));
+      else for (const [length,label] of [["east",tx("ui.app.east", "East")],["south",tx("ui.app.east-south", "East + South")],["full",tx("ui.app.four-rounds", "Four rounds")]] as const) {
+        const b=h("button",{class:this.variantLength===length?"on":""},label);
+        b.addEventListener("click",()=>{this.variantLength=length;this.renderPlay();});seg.append(b);
+      }
+      body.append(seg);
 
-    body.append(this.guidedRowEl());
-    body.append(this.difficultyRowEl());
+      body.append(this.guidedRowEl());
+      body.append(this.difficultyRowEl());
+
+    }
 
     const play = h("button", { class: "pillbtn primary play" }, tx("ui.app.play", "Play"));
     play.addEventListener("click", () => {
       this.sound.unlock();
       if (this.variantChoice === "riichi") this.startGame(this.settings.lastLength);
+      else if (this.variantChoice === "american") this.startAmericanGame();
       else this.startVariantGame(this.variantChoice);
     });
     body.append(play);
@@ -1263,6 +1254,74 @@ export class App {
     }
   }
 
+  private playVariants(): [PlayVariant, string][] {
+    return [
+      ["riichi", tx("ui.app.riichi", "Riichi")],
+      ...VARIANT_RELEASES.filter(release => release.released).map((release): [PlayVariant, string] => [release.id, releaseName(release)]),
+      ["american", tx("learn.american.section-title", "American")],
+    ];
+  }
+
+  private variantPickerEl(): HTMLElement {
+    const label = tx("ui.app.variant", "Variant");
+    const choices = this.playVariants();
+    const wrap = h("div", { class: "play-variant-label" }, label);
+    const selected = choices.find(([id]) => id === this.variantChoice)![1];
+    const trigger = h("button", { class: "variant-picker-trigger", type: "button", "aria-haspopup": "dialog",
+      "aria-label": tx("american.variant-selection", "Play variant · {0}", selected), "aria-expanded": "false" }, selected);
+    trigger.insertAdjacentHTML("beforeend", '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>');
+    trigger.addEventListener("click", () => {
+      if (this.closeVariantPicker) return;
+      const overlay = h("div", { class: "variant-picker-overlay" });
+      const sheet = h("div", { class: "variant-picker-sheet" }, h("h2", {}, label));
+      const siblings = [...this.stage.children].filter((child): child is HTMLElement => child instanceof HTMLElement && !child.inert);
+      const close = (restoreFocus = true) => {
+        overlay.remove();
+        this.closeVariantPicker = null;
+        trigger.setAttribute("aria-expanded", "false");
+        for (const child of siblings) child.inert = false;
+        if (restoreFocus) this.screens.get("home")?.querySelector<HTMLElement>(".variant-picker-trigger")?.focus();
+      };
+      const choose = (id: PlayVariant) => {
+        close(false);
+        this.variantChoice = id;
+        this.renderPlay();
+        this.screens.get("home")?.querySelector<HTMLElement>(".variant-picker-trigger")?.focus();
+      };
+      for (const [id, name] of choices) {
+        const row = h("button", { type: "button", class: "variant-picker-row", "aria-pressed": String(id === this.variantChoice) },
+          h("span", {}, name));
+        if (id === "american") row.append(h("small", {}, tx("ui.app.solo", "Solo")));
+        row.addEventListener("click", () => choose(id));
+        sheet.append(row);
+      }
+      sheet.addEventListener("keydown", event => {
+        const rows = [...sheet.querySelectorAll<HTMLButtonElement>("button")];
+        const index = rows.findIndex(row => row === document.activeElement);
+        let next: number;
+        switch (event.key) {
+          case "ArrowDown": case "ArrowRight": next = (index + 1) % rows.length; break;
+          case "ArrowUp": case "ArrowLeft": next = (index - 1 + rows.length) % rows.length; break;
+          case "Home": next = 0; break;
+          case "End": next = rows.length - 1; break;
+          default: return;
+        }
+        event.preventDefault();
+        rows[next]?.focus();
+      });
+      overlay.append(sheet);
+      overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
+      this.stage.append(overlay);
+      for (const child of siblings) child.inert = true;
+      this.closeVariantPicker = () => close(false);
+      trigger.setAttribute("aria-expanded", "true");
+      accessibleDialog(sheet, tx("ui.app.play-variant", "Play variant"), close);
+      sheet.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    });
+    wrap.append(trigger);
+    return wrap;
+  }
+
   /** The Play fan (rendering 01): the section-4 hand fanned over its
    *  ground shadow, display only. Geometry is the approved mock's:
    *  23px steps with 6px group gaps, arc translate/rotate pairs. */
@@ -1274,7 +1333,9 @@ export class App {
       [-7.6, -1.85], [-8, -0.62], [-8, 0.62], [-7.6, 1.85], [-6.8, 3.08],
       [-5.7, 4.31], [-4.2, 5.54], [-2.3, 6.77], [0, 8],
     ];
-    const tiles = this.variantChoice === "riichi" ? HOME_STRIP_GROUPS.flat().map(tileById) : variantHomeHand(this.variantChoice);
+    const tiles = this.variantChoice === "riichi" ? HOME_STRIP_GROUPS.flat().map(tileById)
+      : this.variantChoice === "american" ? [4, 5, 6, 12, 13, 14, 20, 21, 22, 23, 28, 29, 30, 31].map(tileById)
+      : variantHomeHand(this.variantChoice);
     tiles.forEach((tile, i) => {
       const extended = tiles.length > 14;
       const [ty, rot] = extended ? [-8 * Math.sin(Math.PI * i / (tiles.length - 1)), -8 + 16 * i / (tiles.length - 1)] : arcs[i]!;
@@ -1414,6 +1475,19 @@ export class App {
    *  and the row only ever describe a game actually in progress. */
   private savedGameSummary(saved: SavedGame): SavedSummary | null {
     try {
+      if (saved.v === 4) {
+        const view = AmericanRunner.restore(saved).view();
+        if (view.phase.kind === "finished") return null;
+        const points = view.players[saved.humanSeat]!.points;
+        const rank = 1 + view.players.filter(player => player.points > points).length;
+        return {
+          round: tx("american.hand", "Hand {0} of {1}", view.hand, AMERICAN_MATCH_HANDS),
+          lengthLabel: tx("learn.american.section-title", "American"),
+          standing: tx("american.standing", "You are {0}", placementLabel(rank)),
+          humanScore: points,
+          scores: view.players.map((player, seat) => ({ name: americanSeatName(seat, saved.humanSeat), score: player.points })),
+        };
+      }
       const runner = saved.v === 3 ? VariantRunner.restore(saved) : GameRunner.restore(saved, new AiDriver());
       if (runner.result) return null;
       const model = foldEvents(runner.events, runner.humanSeat, runner.chiHints);
@@ -1426,7 +1500,7 @@ export class App {
       return {
         round: tx("ui.app.v-0-1-3", `${WIND_NAMES[model.roundWind]} ${model.kyoku}`, WIND_NAMES[model.roundWind], model.kyoku),
         lengthLabel: tx("ui.app.v-0-1", `${saved.v === 3 ? (release?.name ?? saved.variant) + " · " : ""}${saved.length === "full" ? "Four rounds" : saved.length === "south" ? "East + South" : tx("ui.app.east-only", "East only")}`, saved.v === 3 ? (release ? releaseName(release) : saved.variant) + " · " : "", saved.length === "full" ? "Four rounds" : saved.length === "south" ? "East + South" : tx("ui.app.east-only", "East only")),
-        standing: `You are ${placementLabel(ranked.indexOf(human) + 1)}`,
+        standing: tx("american.standing", "You are {0}", placementLabel(ranked.indexOf(human) + 1)),
         humanScore: human.score,
         scores: byWind.map((p) => ({
           name: p === human ? tx("ui.app.you-3", "You") : WIND_NAMES[p.seatWind]!,
@@ -2207,9 +2281,11 @@ export class App {
     const selectedVariant = this.historyVariant;
     if (this.user) {
       const [games, fresh] = await Promise.all([fetchGames(), fetchStats(fetch, selectedVariant)]);
-      rows = (games ?? []).filter(r => (r.variant ?? "riichi") === selectedVariant);
-      this.serverGameCount = rows.length;
-      this.serverGames = rows;
+      const records = selectedVariant === "american" ? this.localGameRecords() : [];
+      const visible = [...(games ?? []), ...records.filter(record => !games?.some(remote => remote.id === record.id))];
+      rows = visible.filter(r => (r.variant ?? "riichi") === selectedVariant);
+      this.serverGameCount = games?.length ?? this.serverGameCount;
+      this.serverGames = games ?? this.serverGames;
       if (fresh && selectedVariant === "riichi") this.statsSums = fresh;
       sums = fresh ?? (selectedVariant === "riichi" ? this.statsSums : null) ?? {
         games: 0, wins: 0, placementSum: 0,
@@ -2241,21 +2317,21 @@ export class App {
     const page = h("div", { class: "tabpage" });
     el.append(page);
     page.append(h("h2", {}, tx("ui.app.games", "Games")));
-    if (VARIANT_RELEASES.some(v=>v.released)) {
+    {
       const picker=h("select",{"aria-label":tx("ui.app.games-variant", "Games variant"),class:"play-variant"});
-      for (const [id,name] of [["riichi",tx("ui.app.riichi", "Riichi")],...VARIANT_RELEASES.filter(v=>v.released).map(v=>[v.id,releaseName(v)])]) picker.append(h("option",{value:id!},name!));
-      picker.value=selectedVariant;picker.addEventListener("change",()=>{this.historyVariant=picker.value as VariantId | "riichi";void this.renderGames();});page.append(picker);
+      for (const [id, name] of this.playVariants()) picker.append(h("option", { value: id }, name));
+      picker.value=selectedVariant;picker.addEventListener("change",()=>{this.historyVariant=picker.value as PlayVariant;void this.renderGames();});page.append(picker);
     }
     const east = rows.filter((r) => r.length === "east").length;
     page.append(
-      h("p", { class: "count" }, tx("ui.app.v-0-recorded-game-1-2-east-3-east-south-4", `${rows.length} recorded game${rows.length === 1 ? "" : "s"} — ${east} East, ${rows.filter(r=>r.length==="south").length} East + South${rows.some(r=>r.length==="full")?tx("ui.app.v-0-four-rounds", `, ${rows.filter(r=>r.length==="full").length} four rounds`, rows.filter(r=>r.length==="full").length):""}`, rows.length, pluralS(rows.length), east, rows.filter(r=>r.length==="south").length, rows.some(r=>r.length==="full")?tx("ui.app.v-0-four-rounds", `, ${rows.filter(r=>r.length==="full").length} four rounds`, rows.filter(r=>r.length==="full").length):"")),
+      h("p", { class: "count" }, selectedVariant === "american" ? tx("american.recorded-matches", "Recorded matches · {0}", rows.length) : tx("ui.app.v-0-recorded-game-1-2-east-3-east-south-4", `${rows.length} recorded game${rows.length === 1 ? "" : "s"} — ${east} East, ${rows.filter(r=>r.length==="south").length} East + South${rows.some(r=>r.length==="full")?tx("ui.app.v-0-four-rounds", `, ${rows.filter(r=>r.length==="full").length} four rounds`, rows.filter(r=>r.length==="full").length):""}`, rows.length, pluralS(rows.length), east, rows.filter(r=>r.length==="south").length, rows.some(r=>r.length==="full")?tx("ui.app.v-0-four-rounds", `, ${rows.filter(r=>r.length==="full").length} four rounds`, rows.filter(r=>r.length==="full").length):"")),
     );
     const saved = loadGame();
     const summary = saved ? this.savedGameSummary(saved) : null;
     if (summary) page.append(this.inProgressRowEl(summary));
-    if (rows.length > 0) page.append(this.distCardEl(rows));
+    if (selectedVariant !== "american" && rows.length > 0) page.append(this.distCardEl(rows));
     const grid = h("div", { class: "statgrid" });
-    const statBlocks = formatStatsView(sums, { handStats }).filter(b => selectedVariant === "riichi" || b.id !== "riichi-rate");
+    const statBlocks = selectedVariant === "american" ? [] : formatStatsView(sums, { handStats }).filter(b => selectedVariant === "riichi" || b.id !== "riichi-rate");
     statBlocks.forEach((b, i) => {
       const st = h("div", { class: "stat" });
       // C13: an odd final block spans both columns, so its bottom
@@ -2310,7 +2386,7 @@ export class App {
     const row = h("button", { class: "hrow" });
     row.append(
       h("span", { class: "when" }, historyDateLabel(r.finishedAt)),
-      h("span", { class: "lenbadge" }, r.length === "full" ? tx("ui.app.four-rounds-2", "FOUR ROUNDS") : r.length === "east" ? tx("ui.app.east-2", "EAST") : tx("ui.app.east-south-2", "EAST + SOUTH")),
+      h("span", { class: "lenbadge" }, r.variant === "american" ? tx("american.four-hands", "Four hands") : r.length === "full" ? tx("ui.app.four-rounds-2", "FOUR ROUNDS") : r.length === "east" ? tx("ui.app.east-2", "EAST") : tx("ui.app.east-south-2", "EAST + SOUTH")),
     );
     const res = h("span", { class: "res" });
     res.append(h("b", {}, placementLabel(r.placement)), document.createTextNode(" "));
@@ -2324,7 +2400,7 @@ export class App {
       row.addEventListener("click", async () => {
         row.disabled = true;
         const generation = this.generation;
-        const record = await fetchGame(r.id);
+        const record = await fetchGame(r.id) ?? loadRecords().find(local => local.id === r.id);
         row.disabled = false;
         if (record && generation === this.generation && this.currentScreen === "games") this.openRecord(record);
       });
@@ -2342,6 +2418,13 @@ export class App {
   private openRecord(record: GameRecord): void {
     if (!record.log) return;
     try {
+      if (record.log.v === 4) {
+        const runner = AmericanRunner.restore(record.log);
+        if (runner.view().phase.kind !== "finished") return;
+        this.americanHistoryRunner = runner;
+        this.showScreen("american-history");
+        return;
+      }
       const timeline = buildBoardReview({ ...record.log, id: record.id });
       if (!timeline.data.review.complete) return;
       this.reviewTimeline = timeline;
@@ -2353,6 +2436,60 @@ export class App {
       this.showScreen("details");
       trackReviewOpened();
     } catch { /* Corrupt history leaves the active game and stored bytes intact. */ }
+  }
+
+  private startAmericanGame(): void {
+    this.generation++;
+    this.playing = false;
+    this.runner = null;
+    this.variantRunner = null;
+    this.americanRunner = AmericanRunner.start(`om-${Date.now().toString(36)}`);
+    trackGameStarted("american", "east", false);
+    this.saveAmericanGame();
+    this.showScreen("american-table");
+  }
+
+  private saveAmericanGame(): void {
+    const runner = this.americanRunner;
+    if (!runner) return;
+    const log = runner.serialize();
+    const view = runner.view();
+    if (view.phase.kind !== "finished") {
+      this.resumeSync.noteSave(log, saveGame(log));
+      return;
+    }
+    if (!loadRecords().some(record => record.id === runner.id)) {
+      const ours = americanStandings(view.results.at(-1)!).find(player => player.seat === runner.humanSeat)!;
+      const wins = view.results.flatMap(hand => hand.win?.winner === runner.humanSeat ? [hand.win] : []);
+      const record: GameRecord = {
+        id: runner.id, variant: "american", length: log.length, placement: ours.rank, score: ours.points,
+        finishedAt: new Date().toISOString(), log,
+        stats: {
+          hands: view.results.length, riichi: 0,
+          dealIns: view.results.filter(hand => hand.win?.discarder === runner.humanSeat).length,
+          handsWon: wins.length,
+          winPoints: wins.reduce((total, win) => total + win.score.payments.reduce((points, payment) => points + payment.amount, 0), 0),
+        },
+      };
+      appendRecord(record);
+      if (this.user) void this.postRecord(record);
+      trackGameFinished("american", "east", false);
+    }
+    clearGame();
+    this.resumeSync.noteClear();
+  }
+
+  private renderAmericanTable(): void {
+    this.americanUI?.destroy();
+    if (!this.americanRunner) return;
+    this.americanUI = mountAmericanTable(this.screens.get("american-table")!, {
+      runner: this.americanRunner,
+      renderTile: tile => this.learningTile(tile),
+      onBack: () => this.showScreen("home"),
+      onCard: () => { this.americanCardReturn = "american-table"; this.showScreen("american-card"); },
+      onSave: () => this.saveAmericanGame(),
+      onGames: () => { this.historyVariant = "american"; this.showScreen("games"); },
+    });
   }
 
   private startVariantGame(variant: VariantId, seed = `om-${Date.now().toString(36)}`): void {
@@ -2473,6 +2610,18 @@ export class App {
   private resumeGame(): void {
     const saved = loadGame();
     if (!saved) return;
+    if (saved.v === 4) {
+      try {
+        this.americanRunner = AmericanRunner.restore(saved);
+        this.generation++;
+        this.playing = false;
+        this.runner = null;
+        this.variantRunner = null;
+        this.variantChoice = "american";
+        this.showScreen("american-table");
+      } catch { /* Preserve incompatible bytes. */ }
+      return;
+    }
     if (saved.v === 3) { try { this.variantRunner = VariantRunner.restore(saved); this.runner = null; this.generation++; this.showScreen("variant-table"); } catch { /* Preserve incompatible bytes. */ } return; }
     let restored: GameRunner;
     try { restored = GameRunner.restore(saved, new AiDriver()); }
@@ -4333,7 +4482,7 @@ export class App {
   private renderAmericanCard(): void {
     this.americanCardUI?.destroy();
     this.americanCardUI = mountAmericanCard(this.screens.get("american-card")!, {
-      onBack: () => this.showScreen("learn"),
+      onBack: () => this.showScreen(this.americanCardReturn),
     });
   }
 
@@ -4357,14 +4506,7 @@ export class App {
     });
   }
 
-  /** The American section (renderings american-card-v1 frames
-   *  01/06, approved 2026-11-18): the variant-section grammar —
-   *  sechead, state-green progbar, lrow rows — with the training-
-   *  only marking the brief requires: a TRAINING ONLY badge in the
-   *  head and one factual line under it. The Practice Card entry
-   *  leads the lesson rows (a card glyph in the number slot, the
-   *  hand count as its status). There is no Practice button and no
-   *  Play entry: this track is lessons and a card, never a game. */
+  /** The American lessons and the same Practice Card used in Solo Play. */
   private americanLearnSectionEl(): HTMLElement {
     const progress = readAmericanProgress();
     const isDone = (id: string) => progress.completed.includes(id);
@@ -4378,7 +4520,6 @@ export class App {
     });
     head.append(
       h("span", { class: "secttl" }, tx("learn.american.section-title", AMERICAN_SECTION_NAME)),
-      h("span", { class: "lenbadge" }, tx("ui.app.training-only", "TRAINING ONLY")),
       h("span", { class: "seccount" }, tx("ui.app.v-0-of-1-lessons-done", `${doneCount} of ${AMERICAN_LESSONS.length} lessons done`, doneCount, AMERICAN_LESSONS.length)),
     );
     head.insertAdjacentHTML(
@@ -4395,7 +4536,7 @@ export class App {
     });
     wrap.append(head);
     if (collapsed) return wrap;
-    wrap.append(h("p", { class: "amc-trainline" }, tx("learn.american.training-only-lessons-and-a-practice-card-there", AMERICAN_TRAINING_LINE)));
+    wrap.append(h("p", { class: "amc-trainline" }, tx("learn.american.learn-with-the-same-practice-card-used-in-solo-p", AMERICAN_TRAINING_LINE)));
     const bar = h("div", { class: "progbar" });
     const fill = h("i");
     fill.style.width = `${Math.round((doneCount / AMERICAN_LESSONS.length) * 100)}%`;
@@ -4413,7 +4554,7 @@ export class App {
       "beforeend",
       `<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`,
     );
-    cardRow.addEventListener("click", () => this.showScreen("american-card"));
+    cardRow.addEventListener("click", () => { this.americanCardReturn = "learn"; this.showScreen("american-card"); });
     wrap.append(cardRow);
     const activeId = progress.activeId;
     const firstOpen = AMERICAN_LESSONS.find((l) => !isDone(l.id))?.id;
