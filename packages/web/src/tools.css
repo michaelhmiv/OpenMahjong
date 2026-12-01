@@ -376,6 +376,13 @@
   white-space: nowrap;
   flex: 1 1 auto;
 }
+/* Bot difficulty picker (119-finish frame 01): the variant picker's
+   grammar, one block under the guided row — its place in the stack
+   takes the 10px in-group margin (design rules section 13), not the
+   variant label's 18px group gap, and its buttons take equal
+   quarters like the length segment's halves. */
+.playbody .play-variant-label.diffwrap { margin-top: 10px; }
+.playbody .diffseg button { flex: 1 1 0; min-width: 0; }
 .variant-table header,
 .variant-education header {
   min-height: 60px;

@@ -223,6 +223,18 @@
    sheet overrode it inline; the class rule here restores the floor
    for links inside online sheets. */
 .sheet .linkbtn { min-height: 44px; display: inline-flex; align-items: center; }
+/* Create-custom-room sheet (119-finish frame 03): the shipped
+   .mp-panel segment spacing (0 0 12px) carried into the sheet;
+   section head spacing; the house-rules control labels at the
+   variant label's size and ink; segment selection in the sheet
+   takes the section-15 face tint (design rules section 1) with the
+   medium layer's tile depth — the shipped in-sheet segments
+   (.hseg/.fseg) still use panel-hi; this follows the document. */
+.sheet .seg { margin: 0 0 12px; width: 100%; }
+.sheet .seg button.on { background: var(--tint); color: var(--on-tint); box-shadow: var(--tint-lit), var(--tint-shadow); }
+.sheet .mp-seclab { margin-top: 18px; }
+.sheet .hrlab { font-size: 12px; color: var(--dim); margin: 12px 0 6px; }
+.sheet .hrlab + .seg { margin-bottom: 2px; }
 /* Lobby row + sheet helpers (moved out of inline style strings). */
 .mp-grow { flex: 1; min-width: 0; }
 .mp-rowtitle { font-size: 15px; font-weight: 600; }

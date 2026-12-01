@@ -78,6 +78,7 @@ const RENDER_FILES = [
   "moment-text.ts",
   "hand-groups.ts",
   "online.ts",
+  "table-options-ui.ts",
 ];
 
 function literalValue(node) {

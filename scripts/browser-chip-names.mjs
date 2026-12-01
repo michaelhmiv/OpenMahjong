@@ -81,6 +81,9 @@ try {
   await host.getByRole("radio", { name: "Correspondence", exact: true }).click();
   await host.getByRole("radio", { name: "East only", exact: true }).click();
   await host.getByRole("button", { name: "Create custom room" }).click();
+  // The button opens the create sheet (119-finish frame 03), which
+  // inherits the lobby picks above; "Create room" confirms it.
+  await host.getByRole("button", { name: "Create room", exact: true }).click();
   const invite = (await host.getByLabel("Invite link").textContent()).trim();
   for (const p of pages.slice(1)) {
     await p.goto(invite);

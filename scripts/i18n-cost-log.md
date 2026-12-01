@@ -159,3 +159,29 @@ drafted in all 4 locales — zh-Hans $0.0002, zh-Hant $0.0002, ja
 $0.0003, ko $0.0002; total $0.0008 (provider-reported). The
 driver-drafted "Improve this translation" entry was removed again
 per the PR #87 trap (design §1.1: intentionally English-only).
+
+## #119 finishing — 26 new keys (2026-11-30)
+
+The finishing wiring for PR #121's plumbing: 26 new English keys
+(`ui.app.bot-difficulty` + its Settings note, 7 `online.create.*`,
+`online.fact.house-rules`, 16 `ui.table-options.*`), machine-drafted
+into all four locales with the driver (translation memory billed
+only the new keys — plus, as usual, the intentionally English-only
+`ui.app.improve-this-translation`, whose drafted entry was removed
+again after each run, per the PR #87 trap). All runs: 0 glossary
+flags, 0 tile-ref flags. ja needed the established hand-written
+draft for `ui.table-options.summary.max-chows`: Gemini kept dropping
+the {1} plural placeholder (Japanese has no plural marker; pluralS()
+renders it empty), so that entry was written by hand as a draft with
+both placeholders preserved, matching the zh form. New entries are
+status `draft` only; baseline.json was regenerated at this ship, per
+the established mechanism.
+
+| Run | Model | In tokens | Out tokens | Cost | Failures |
+| --- | --- | --- | --- | --- | --- |
+| zh-Hans top-up (26 keys kept) | qwen/qwen-plus | 853 | 439 | $0.0006 | 0 |
+| zh-Hant top-up (26 keys kept) | qwen/qwen-plus | 856 + 468 | 468 + 24 | $0.0007 | 1 (retried, drafted) |
+| ja top-up (25 of 26 keys kept) | google/gemini-2.5-flash | 958 + 467 | 547 + 27 | $0.0019 | 1 (hand-written draft) |
+| ko top-up (26 keys kept) | google/gemini-2.5-flash | 959 + 468 | 546 + 28 | $0.0019 | 1 (retried, drafted) |
+
+Total list-price cost: **$0.0051**.
