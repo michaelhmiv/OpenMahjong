@@ -13,7 +13,7 @@ import {
   PRACTICE_CARD_HANDS,
   PRACTICE_CARD_SECTIONS,
 } from "../src/education/practice-card.js";
-import cardData from "../src/education/practice-card.json" with {
+import cardData from "../../engine/src/american/practice-card.json" with {
   type: "json",
 };
 import { mcrPatternGuide } from "../src/education/mcr-guide.js";

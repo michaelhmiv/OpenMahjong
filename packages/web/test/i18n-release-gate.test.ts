@@ -46,7 +46,7 @@ describe("release gate with the core 5 shipped", () => {
       expect(lang.shipped, `${locale} must be shipped`).toBe(true);
       expect(lang.approved, `${locale} must have zero approved strings`).toBe(0);
       expect(lang.percentApproved, `${locale} must be 0% approved`).toBe(0);
-      expect(lang.draft, `${locale} must hold drafts`).toBe(4273);
+      expect(lang.draft, `${locale} must hold drafts`).toBe(report.languages.en.approved - 1);
       // Exactly one missing key: the intentionally-English "Improve
       // this translation" link (design §1.1) — it renders in English
       // in every locale because the guide it opens is in English.
@@ -63,12 +63,10 @@ describe("release gate with the core 5 shipped", () => {
   it("the baseline snapshots every shipped key", () => {
     const baseline = loadBaseline();
     expect(baseline).not.toBeNull();
-    for (const locale of SHIPPED) {
-      expect(
-        Object.keys(baseline!.locales[locale]).length,
-        `${locale} baseline coverage`,
-      ).toBe(4274);
-    }
+    const path = new URL("../src/i18n/locales/en.json", import.meta.url);
+    const english = JSON.parse(readFileSync(path, "utf8"));
+    const hashes = Object.fromEntries(Object.entries(english.keys).map(([key, entry]) => [key, (entry as { hash: string }).hash]));
+    for (const locale of SHIPPED) expect(baseline!.locales[locale], `${locale} baseline coverage`).toEqual(hashes);
   });
 
   it("the app renders the shipped drafts, not English fallback", () => {

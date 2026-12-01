@@ -218,7 +218,7 @@ function reconstructAllSeats(input: unknown): AnalyzeReconstruction | { reason: 
     return { reason: "invalid" };
   }
   if (saved.v === 1) return { reason: "legacy-rules" };
-  if (saved.v === 3) return { reason: "variant-evaluator" };
+  if (saved.v === 3 || saved.v === 4) return { reason: "variant-evaluator" };
   const positions: ReviewDecision[] = [];
   let cursor = 0;
   let scanned = 0;

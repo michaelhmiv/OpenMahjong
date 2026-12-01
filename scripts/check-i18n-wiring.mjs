@@ -72,6 +72,7 @@ const RENDER_FILES = [
   "tile-info.ts",
   "records.ts",
   "american-card-ui.ts",
+  "american-table-ui.ts",
   "tutorial.ts",
   "board-review.ts",
   "practice-ui.ts",

@@ -246,6 +246,7 @@ jobs:
           for variant in hong-kong mcr taiwanese; do
             node scripts/browser-variants.mjs http://127.0.0.1:4173 work/program-evidence/variants "$variant"
           done
+          node scripts/browser-american.mjs http://127.0.0.1:4173 work/program-evidence/american
           node scripts/browser-variant-calculators.mjs http://127.0.0.1:4173 work/program-evidence/calculators
           node scripts/browser-variant-sizing.mjs http://127.0.0.1:4173 work/program-evidence/sizing
           node scripts/browser-review-timeline.mjs http://127.0.0.1:4173 work/program-evidence/review

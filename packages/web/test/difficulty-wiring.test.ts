@@ -111,8 +111,8 @@ describe("bot difficulty wiring", () => {
     await settle();
     const home = root.querySelector("#screen-home")!;
     // Pick a variant first (MCR), then Expert, then Play.
-    const variantSeg = home.querySelector(".play-variant-seg")!;
-    [...variantSeg.querySelectorAll<HTMLButtonElement>("button")]
+    home.querySelector<HTMLButtonElement>(".variant-picker-trigger")!.click();
+    [...root.querySelectorAll<HTMLButtonElement>(".variant-picker-row")]
       .find((b) => b.textContent === "MCR")
       ?.click();
     await settle();

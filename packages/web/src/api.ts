@@ -39,7 +39,7 @@ export interface HandStats {
 
 /** A finished-game record, the POST /api/games (and /api/import) shape. */
 export interface GameRecord {
-  readonly variant?: VariantId | "riichi";
+  readonly variant?: VariantId | "riichi" | "american";
   readonly id: string;
   readonly length: GameLength;
   readonly placement: number;
@@ -58,7 +58,7 @@ function isGameSummary(value: unknown): value is GameSummary {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
   return typeof row["id"] === "string" && row["id"].length <= 128 &&
-    (row["length"] === "east" || row["length"] === "south" || row["length"] === "full") && (row["variant"] === undefined || ["riichi", "hong-kong", "mcr", "taiwanese"].includes(String(row["variant"]))) &&
+    (row["length"] === "east" || row["length"] === "south" || row["length"] === "full") && (row["variant"] === undefined || ["riichi", "hong-kong", "mcr", "taiwanese", "american"].includes(String(row["variant"]))) &&
     typeof row["placement"] === "number" && Number.isInteger(row["placement"]) && row["placement"] >= 1 && row["placement"] <= 4 &&
     typeof row["score"] === "number" && Number.isSafeInteger(row["score"]) &&
     typeof row["finishedAt"] === "string" && Number.isFinite(Date.parse(row["finishedAt"]));

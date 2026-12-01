@@ -162,54 +162,42 @@ describe("app shell: Play states", () => {
   });
 });
 
-describe("app shell: Play variant picker (segment control)", () => {
-  // Scoped by aria-label: the Bot difficulty picker (119-finish)
-  // shares the .play-variant-seg grammar on the same tab.
-  const segButtons = () =>
-    [...root.querySelectorAll<HTMLButtonElement>("#screen-home .play-variant-seg[aria-label=\"Play variant\"] button")];
-  const checkedLabel = () =>
-    segButtons().find((b) => b.getAttribute("aria-checked") === "true")?.textContent;
+describe("app shell: Play variant picker", () => {
+  const trigger = () => root.querySelector<HTMLButtonElement>("#screen-home .variant-picker-trigger")!;
+  const rows = () => [...root.querySelectorAll<HTMLButtonElement>(".variant-picker-row")];
 
-  it("renders four radio segments with the real labels and no Play select", async () => {
+  it("opens five full-width choices and restores focus when dismissed", async () => {
     new App(root);
     await settle();
-    const group = root.querySelector("#screen-home .play-variant-seg[aria-label=\"Play variant\"]");
-    expect(group?.getAttribute("role")).toBe("radiogroup");
-    expect(group?.getAttribute("aria-label")).toBe("Play variant");
-    expect(segButtons().map((b) => b.textContent)).toEqual([
-      "Riichi",
-      "Hong Kong Old Style",
-      "MCR",
-      "Taiwanese",
-    ]);
-    for (const b of segButtons()) expect(b.getAttribute("role")).toBe("radio");
-    // The old native select is gone from the Play tab.
-    expect(root.querySelector("#screen-home select.play-variant")).toBeNull();
-    // Riichi starts selected, with the roving tabindex on it.
-    expect(checkedLabel()).toBe("Riichi");
-    expect(segButtons().map((b) => b.classList.contains("on"))).toEqual([true, false, false, false]);
-    expect(segButtons().map((b) => b.tabIndex)).toEqual([0, -1, -1, -1]);
+    expect(trigger().textContent).toBe("Riichi");
+    trigger().click();
+    const dialog = root.querySelector('[role="dialog"][aria-label="Play variant"]');
+    expect(dialog).toBeTruthy();
+    expect(rows().map(row => row.firstElementChild?.textContent))
+      .toEqual(["Riichi", "Hong Kong Old Style", "MCR", "Taiwanese", "American"]);
+    expect(rows()[0]?.getAttribute("aria-pressed")).toBe("true");
+    rows()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(rows()).toHaveLength(0);
+    expect(document.activeElement).toBe(trigger());
   });
 
-  it("clicking a segment changes the variant and its downstream Play state", async () => {
+  it("selects a variant and preserves its downstream Play options", async () => {
     new App(root);
     await settle();
-    segButtons()[2]!.click(); // MCR
-    await settle();
-    expect(checkedLabel()).toBe("MCR");
-    expect(segButtons().map((b) => b.tabIndex)).toEqual([-1, -1, 0, -1]);
-    // Downstream: the length seg switches to the variant lengths and
-    // the motif caption follows the variant (Flowers, not Dora).
-    const lengthSeg = root.querySelectorAll("#screen-home .seg:not(.play-variant-seg):not(.play-mode-seg) button");
-    expect([...lengthSeg].map((b) => b.textContent)).toEqual(["East", "East + South", "Four rounds"]);
-    expect(root.querySelector("#screen-home .motifrow .cap")?.textContent).toBe("Flowers");
-    // And back: Riichi restores the riichi lengths and Dora caption.
-    segButtons()[0]!.click();
-    await settle();
-    expect(checkedLabel()).toBe("Riichi");
-    const riichiSeg = root.querySelectorAll("#screen-home .seg:not(.play-variant-seg):not(.play-mode-seg) button");
-    expect([...riichiSeg].map((b) => b.textContent)).toEqual(["East only", "East + South"]);
-    expect(root.querySelector("#screen-home .motifrow .cap")?.textContent).toBe("Dora");
+    trigger().click();
+    rows()[2]!.click();
+    expect(trigger().textContent).toBe("MCR");
+    const lengths = () => [...root.querySelectorAll("#screen-home .seg:not(.diffseg):not(.play-mode-seg) button")]
+      .map(button => button.textContent);
+    expect(lengths()).toEqual(["East", "East + South", "Four rounds"]);
+    trigger().click();
+    rows()[4]!.click();
+    expect(trigger().textContent).toBe("American");
+    expect(root.querySelector("#screen-home .american-setup")?.textContent).toBe("Open Mahjong Practice Card");
+    expect(lengths()).toEqual([]);
+    trigger().click();
+    rows()[0]!.click();
+    expect(lengths()).toEqual(["East only", "East + South"]);
   });
 
   it("the Play tab carries the Solo/Online segment with Solo selected (multiplayer UI v1, Option B)", async () => {
@@ -227,19 +215,16 @@ describe("app shell: Play variant picker (segment control)", () => {
     expect(root.querySelector("#screen-home .wall")).toBeNull();
   });
 
-  it("arrow keys move the selection and focus follows", async () => {
+  it("moves focus within the picker and commits only on activation", async () => {
     new App(root);
     await settle();
-    const first = segButtons()[0]!;
-    first.focus();
-    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    await settle();
-    expect(checkedLabel()).toBe("Hong Kong Old Style");
+    trigger().click();
+    rows()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     expect(document.activeElement?.textContent).toBe("Hong Kong Old Style");
-    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-    await settle();
-    expect(checkedLabel()).toBe("Riichi");
-    expect(document.activeElement?.textContent).toBe("Riichi");
+    expect(trigger().textContent).toBe("Riichi");
+    (document.activeElement as HTMLButtonElement).click();
+    expect(trigger().textContent).toBe("Hong Kong Old Style");
+    expect(document.activeElement).toBe(trigger());
   });
 });
 

@@ -120,7 +120,7 @@ export function track(
 
 // -- the event vocabulary ------------------------------------------------------
 
-export type AnalyticsVariant = VariantId | "riichi";
+export type AnalyticsVariant = VariantId | "riichi" | "american";
 
 export function trackGameStarted(
   variant: AnalyticsVariant,

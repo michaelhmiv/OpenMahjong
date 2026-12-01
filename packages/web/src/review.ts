@@ -70,6 +70,7 @@ export interface ReconstructedReview {
 }
 export function reconstructReview(input: unknown): ReconstructedReview {
   const saved = validateSavedGame(input);
+  if (saved.v === 4) throw new Error("Use the American history detail for American records");
   const engineVersion = saved.v === 1 ? 1 : saved.v === 3 ? 3 : 2;
   const positions: ReviewDecision[] = [];
   let cursor = 0;
