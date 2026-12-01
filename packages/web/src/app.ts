@@ -1268,7 +1268,7 @@ export class App {
     const wrap = h("div", { class: "play-variant-label" }, label);
     const selected = choices.find(([id]) => id === this.variantChoice)![1];
     const trigger = h("button", { class: "variant-picker-trigger", type: "button", "aria-haspopup": "dialog",
-      "aria-label": tx("american.variant-selection", "Play variant · {0}", selected), "aria-expanded": "false" }, selected);
+      "aria-label": tx("american.variant-selection", "Play variant · {0}", selected), "aria-expanded": String(this.closeVariantPicker !== null) }, selected);
     trigger.insertAdjacentHTML("beforeend", '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>');
     trigger.addEventListener("click", () => {
       if (this.closeVariantPicker) return;
@@ -1278,9 +1278,10 @@ export class App {
       const close = (restoreFocus = true) => {
         overlay.remove();
         this.closeVariantPicker = null;
-        trigger.setAttribute("aria-expanded", "false");
+        const currentTrigger = this.screens.get("home")?.querySelector<HTMLElement>(".variant-picker-trigger");
+        currentTrigger?.setAttribute("aria-expanded", "false");
         for (const child of siblings) child.inert = false;
-        if (restoreFocus) this.screens.get("home")?.querySelector<HTMLElement>(".variant-picker-trigger")?.focus();
+        if (restoreFocus) currentTrigger?.focus();
       };
       const choose = (id: PlayVariant) => {
         close(false);

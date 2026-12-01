@@ -3,8 +3,7 @@ import {
   americanStandings, compatibleAmericanExposures,
   type AmericanAction, type AmericanHandResult, type AmericanView, type Tile,
 } from "@openmahjong/engine";
-import { getCurrentLocale, tx } from "./i18n/index.js";
-import { handNotationSpans } from "./education/american-card.js";
+import { getCurrentLocale, t, tx } from "./i18n/index.js";
 import type { AmericanRunner } from "./american-runner.js";
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
@@ -68,10 +67,9 @@ function americanHandDetails(result: AmericanHandResult, human: number, renderTi
   block.append(node("p", "", win.discarder === null
     ? tx("american.won-self-pick", "{0} won by self-pick.", americanSeatName(win.winner, human))
     : tx("american.won-discard", "{0} won on a discard from {1}.", americanSeatName(win.winner, human), americanSeatName(win.discarder, human))));
-  const code = node("div", "american-notation");
-  code.append(node("span", "", hand.id));
-  for (const { text, ink } of handNotationSpans(hand)) code.append(node("span", ink, text));
-  block.append(code);
+  const cardLine = node("p", "american-card-line");
+  cardLine.append(node("strong", "", hand.id), node("span", "", t(`learn.american.pcard.hand.${hand.id}.description`)));
+  block.append(cardLine);
   const tiles = node("div", "american-result-tiles");
   for (const exposure of win.exposures) {
     const group = node("span", "american-exposure");

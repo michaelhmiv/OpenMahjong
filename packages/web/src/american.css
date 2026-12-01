@@ -131,11 +131,8 @@
 .american-dim { color: var(--dim); }
 .american-panel { padding: 14px; background: var(--panel); border-radius: 20px; }
 .american-panel p { margin: 8px 0; }
-.american-notation { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0; font-weight: 700; }
-.american-notation .s0 { color: var(--ink); }
-.american-notation .s1, .american-notation .drg { color: #8dbb9b; }
-.american-notation .s2, .american-notation .drr { color: #e8a49a; }
-.american-notation .drw { color: #a4b8d2; }
+.american-card-line { display: flex; align-items: baseline; gap: 8px; }
+.american-card-line strong { flex: 0 0 auto; }
 .american-standings { margin: 8px 0 0; padding: 0; list-style: none; }
 .american-standings li { display: grid; grid-template-columns: 2ch 1fr auto; gap: 8px; padding: 5px 0; }
 .american-rank { color: var(--dim); }
