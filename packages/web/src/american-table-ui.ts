@@ -1,5 +1,5 @@
 import {
-  AMERICAN_FLOWER, AMERICAN_JOKER, AMERICAN_MATCH_HANDS, AMERICAN_TILES, PRACTICE_CARD,
+  AMERICAN_FLOWER, AMERICAN_JOKER, AMERICAN_TILES, PRACTICE_CARD,
   americanStandings, compatibleAmericanExposures,
   type AmericanAction, type AmericanHandResult, type AmericanView, type Tile,
 } from "@openmahjong/engine";
@@ -56,7 +56,7 @@ function cash(points: number): string { return new Intl.NumberFormat(getCurrentL
 
 function americanHandDetails(result: AmericanHandResult, human: number, renderTile: AmericanTileRenderer): HTMLElement {
   const block = node("section", "american-panel american-hand-result");
-  const heading = tx("american.hand", "Hand {0} of {1}", result.number, AMERICAN_MATCH_HANDS);
+  const heading = tx("american.hand", "Hand {0}", result.number);
   block.append(node("h3", "", heading));
   if (!result.win) {
     block.append(node("p", "american-dim", tx("american.wall-game", "Wall game. No payments.")));
@@ -169,7 +169,7 @@ export function mountAmericanTable(screen: HTMLElement, options: Options): { des
       case "turn": return tx("american.your-turn", "Your turn");
       case "claim": return tx("american.claim-window", "Discard available");
       case "hand-end": return tx("american.hand-complete", "Hand complete");
-      case "finished": return tx("american.match-complete", "Match complete");
+      case "finished": return tx("american.match-complete", "Session complete");
     }
   }
 
@@ -186,11 +186,11 @@ export function mountAmericanTable(screen: HTMLElement, options: Options): { des
     if (current.phase.kind === "hand-end") {
       if (current.players[human]!.dead) live.append(node("p", "american-dim", tx("american.your-hand-dead", "Your hand was declared dead.")));
       live.append(americanHandDetails(current.results.at(-1)!, human, renderTile),
-        button(current.results.length === AMERICAN_MATCH_HANDS ? tx("american.match-results", "Match results") : tx("american.next-hand", "Next hand"),
-          () => commit({ type: "next-hand" })));
+        button(tx("american.next-hand", "Next hand"), () => commit({ type: "next-hand" })),
+        button(tx("american.end-session", "End session"), () => commit({ type: "end-session" })));
       return live;
     }
-    const meta = node("p", "american-meta", tx("american.hand", "Hand {0} of {1}", current.hand, AMERICAN_MATCH_HANDS));
+    const meta = node("p", "american-meta", tx("american.hand", "Hand {0}", current.hand));
     meta.append(node("span", "", tx("american.wall-count", "Wall {0}", current.wall)));
     live.append(meta, publicTable());
     const rack = node("div", "american-rack");
@@ -239,6 +239,13 @@ export function mountAmericanTable(screen: HTMLElement, options: Options): { des
         }
         row.append(groups);
       }
+      const mine = current.discards.filter(discard => discard.seat === seat);
+      if (mine.length) {
+        const discarded = node("div", "american-discard-tiles");
+        discarded.setAttribute("aria-label", tx("american.discards", "Discards"));
+        discarded.append(...mine.map(discard => face(discard.tile, renderTile)));
+        row.append(discarded);
+      }
       box.append(row);
     }
     if (current.liveDiscard) {
@@ -246,14 +253,6 @@ export function mountAmericanTable(screen: HTMLElement, options: Options): { des
       discard.append(node("p", "", tx("american.latest-discard", "{0} discarded", americanSeatName(current.liveDiscard.seat, human))),
         face(current.liveDiscard.tile, renderTile));
       box.append(discard);
-    }
-    if (current.discards.length > 0) {
-      const old = node("details", "american-discards");
-      old.append(node("summary", "", tx("american.discards", "Discards")));
-      const discarded = node("div", "american-discard-tiles");
-      discarded.append(...current.discards.map(discard => face(discard.tile, renderTile)));
-      old.append(discarded);
-      box.append(old);
     }
     return box;
   }
@@ -318,10 +317,7 @@ export function mountAmericanTable(screen: HTMLElement, options: Options): { des
   }
 
   function paint(): void {
-    const expanded = view.querySelector("details")?.open === true;
     const next = playArea();
-    const discards = next.querySelector("details");
-    if (expanded && discards) discards.open = true;
     view.replaceWith(next);
     view = next;
   }

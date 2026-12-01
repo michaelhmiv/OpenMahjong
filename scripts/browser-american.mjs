@@ -96,7 +96,13 @@ try {
             if (button(/^Mahjong/)) button(/^Mahjong/).click();
             else { rack().click(); button(/^Discard$/).click(); }
             break;
-          case "hand-end": button(/^(Next hand|Match results)$/).click(); break;
+          case "hand-end": {
+            const heading = screen.querySelector(".american-hand-result h3")?.textContent ?? "";
+            const handNumber = Number(/(\d+)/.exec(heading)?.[1] ?? "1");
+            if (handNumber >= 4) button(/^End session$/).click();
+            else button(/^Next hand$/).click();
+            break;
+          }
           default: throw Error("Unexpected American phase: " + phase);
         }
       }

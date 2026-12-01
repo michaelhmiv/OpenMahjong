@@ -4,7 +4,7 @@ Solo play uses the 40 original hands in the Open Mahjong Practice Card, version 
 
 ## Deal and Charleston
 
-Four players start at zero points. A match lasts four hands, with one deal per seat. East starts with 14 tiles and the other seats start with 13. Each hand uses a seeded shuffle of 136 plain standard tiles, eight flowers, and eight jokers. Flowers remain in players' hands and are interchangeable for matching.
+Four players start at zero points. Play is an open-ended session: hands are dealt in rotation, East passes to the next seat after every hand, points accumulate across hands, and the session ends when the player ends it. East starts with 14 tiles and the other seats start with 13. Each hand uses a seeded shuffle of 136 plain standard tiles, eight flowers, and eight jokers. Flowers remain in players' hands and are interchangeable for matching.
 
 - First Charleston goes right, across, then left. The reverse round goes left, across, then right and requires four votes to continue.
 - Each pass is committed before any receives are shown. First Left and Last Right accept zero to three rack tiles. The other slots forward concealed incoming tiles. A slot with four blind forwards makes no exchange.

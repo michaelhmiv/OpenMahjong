@@ -6,7 +6,7 @@ import {
 import { chooseAmericanAction } from "../src/american-policy.js";
 
 describe("American seeded play and replay", () => {
-  it("finishes matches with wins, wall games, exposures and joker exchanges; replays match exactly", () => {
+  it("finishes sessions with wins, wall games, exposures and joker exchanges; replays session exactly", () => {
     let wins = 0, losses = 0, draws = 0, exchanges = 0, claims = 0;
     for (let i = 0; i < 8; i++) {
       const seed = `american-seed-${i}`;
@@ -18,7 +18,9 @@ describe("American seeded play and replay", () => {
         const physical = view.wall + view.discards.length + Number(view.liveDiscard !== null) +
           view.players.reduce((sum, player) => sum + player.count + player.exposures.reduce((count, exposure) => count + exposure.tiles.length, 0), 0);
         expect(physical).toBe(152);
-        const action = chooseAmericanAction(view);
+        const action: AmericanAction = view.phase.kind === "hand-end" && view.results.length >= 4
+          ? { type: "end-session" }
+          : chooseAmericanAction(view);
         if (action.type === "exchange") exchanges++;
         if (action.type === "claim") claims++;
         decisions.push(action);

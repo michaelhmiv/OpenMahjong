@@ -16,8 +16,8 @@
 .playbody .variant-picker-trigger {
   margin-top: 6px;
   font-size: 16px;
-  color: #1c2a20;
-  background: #c2d1be;
+  color: var(--on-tint);
+  background: var(--tint);
 }
 .variant-picker-trigger svg {
   inline-size: 16px;
@@ -45,7 +45,7 @@
 .variant-picker-sheet h2 { margin: 0 0 13px; font: 600 25px Fraunces, serif; }
 .variant-picker-row { margin-top: 7px; background: var(--panel-hi); color: var(--ink); }
 .variant-picker-row small { font-size: 13px; }
-.variant-picker-row[aria-pressed="true"] { background: #c2d1be; color: #1c2a20; }
+.variant-picker-row[aria-pressed="true"] { background: var(--tint); color: var(--on-tint); }
 .american-setup {
   align-self: stretch;
   margin: 10px 0 0;
@@ -90,10 +90,10 @@
 }
 .american-player h4, .american-player p { margin: 0; font-size: 13px; }
 .american-score, .american-standings strong, .american-payments dd { font-variant-numeric: tabular-nums; }
-.american-dead, .american-exposures { grid-column: 1 / -1; }
-.american-live-discard, .american-discards { grid-column: 1 / -1; }
+.american-dead, .american-exposures, .american-discard-tiles { grid-column: 1 / -1; }
+.american-live-discard { grid-column: 1 / -1; }
 .american-live-discard { display: flex; align-items: center; gap: 8px; }
-.american-discards summary { min-height: 44px; padding-block: 11px; cursor: pointer; color: var(--dim); }
+.american-discard-tiles { margin-top: 4px; }
 .american-exposures, .american-discard-tiles, .american-result-tiles { display: flex; gap: 3px; flex-wrap: wrap; }
 .american-exposure { display: inline-flex; gap: 2px; margin-inline-end: 4px; }
 .american-face, .american-face > .tile, .american-joker { display: inline-block; width: 24px; height: 34px; }
@@ -118,7 +118,7 @@
   border-radius: 8px;
   background: transparent;
 }
-.american-tile-control[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #c2d1be; }
+.american-tile-control[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tint); }
 .american-page button:focus-visible, .variant-picker-overlay button:focus-visible, .variant-picker-trigger:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
@@ -126,7 +126,7 @@
 .american-controls p { margin: 0 0 8px; line-height: 1.4; }
 .american-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .american-actions .pillbtn, .american-live > .pillbtn { min-height: 44px; padding-inline: 12px; }
-.american-actions .pillbtn:not(:disabled), .american-live > .pillbtn { background: #c2d1be; color: #1c2a20; }
+.american-actions .pillbtn:not(:disabled), .american-live > .pillbtn { background: var(--tint); color: var(--on-tint); }
 .american-actions .pillbtn:disabled { opacity: .55; }
 .american-dim { color: var(--dim); }
 .american-panel { padding: 14px; background: var(--panel); border-radius: 20px; }

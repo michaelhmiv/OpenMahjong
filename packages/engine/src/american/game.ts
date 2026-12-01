@@ -12,7 +12,7 @@ export type AmericanAction =
   | { readonly type: "claim"; readonly tiles: readonly number[] }
   | { readonly type: "exchange"; readonly natural: number; readonly owner: number; readonly group: number; readonly joker: number }
   | { readonly type: "mahjong"; readonly hand: string }
-  | { readonly type: "skip" | "next-hand" };
+  | { readonly type: "skip" | "next-hand" | "end-session" };
 
 export type AmericanPhase =
   | { readonly kind: "pass"; readonly index: number; readonly direction: AmericanDirection; readonly blind: boolean }
@@ -58,7 +58,6 @@ export interface AmericanView {
   readonly actions: readonly AmericanAction[];
 }
 
-export const AMERICAN_MATCH_HANDS = 4;
 const PASSES = ["right", "across", "left", "left", "across", "right"] as const;
 const SHIFT = { right: 1, across: 2, left: 3 } as const;
 const seats = [0, 1, 2, 3] as const;
@@ -149,7 +148,7 @@ export class AmericanGame {
     switch (this.phase.kind) {
       case "pass": case "courtesy": case "finished": return [];
       case "vote": return [{ type: "second-charleston", proceed: false }, { type: "second-charleston", proceed: true }];
-      case "hand-end": return [{ type: "next-hand" }];
+      case "hand-end": return [{ type: "next-hand" }, { type: "end-session" }];
       case "turn": {
         const wins: AmericanAction[] = matchAmericanHand(rack, exposures).map(hand => ({ type: "mahjong", hand: hand.id }));
         const exchanges: AmericanAction[] = [];
@@ -199,7 +198,7 @@ export class AmericanGame {
       case "turn": this.applyTurn(action); break;
       case "claim": this.applyClaim(action); break;
       case "hand-end":
-        if (this.hand + 1 === AMERICAN_MATCH_HANDS) this.phase = { kind: "finished" };
+        if (action.type === "end-session") this.phase = { kind: "finished" };
         else {
           this.hand++;
           this.dealer = nextSeat(this.dealer);
@@ -360,7 +359,7 @@ export function normalizeAmericanAction(input: unknown): AmericanAction {
     case "mahjong":
       if (typeof value["hand"] !== "string" || !/^[A-Z]{2}-[1-9]$/.test(value["hand"])) throw new Error("Invalid American hand ID");
       return { type: "mahjong", hand: value["hand"] };
-    case "skip": case "next-hand": return { type: value["type"] };
+    case "skip": case "next-hand": case "end-session": return { type: value["type"] };
     default: throw new Error("Unknown American action");
   }
 }

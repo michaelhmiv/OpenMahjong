@@ -1,17 +1,17 @@
 {
   "model": "qwen/qwen-plus",
   "locale": "zh-Hant",
-  "generatedAt": "2026-11-30T22:30:56.280Z",
-  "keysDraftedTotal": 4281,
-  "keysAttempted": 1,
+  "generatedAt": "2026-12-01T02:14:28.802Z",
+  "keysDraftedTotal": 4339,
+  "keysAttempted": 4,
   "failures": [],
   "glossaryFlags": [],
   "tileRefFlags": [],
   "usage": {
-    "promptTokens": 468,
-    "completionTokens": 24,
-    "costUsd": 0.0001404,
+    "promptTokens": 491,
+    "completionTokens": 48,
+    "costUsd": 0.00016510000000000003,
     "calls": 1
   },
-  "costUsd": 0.0001404
+  "costUsd": 0.00016510000000000003
 }

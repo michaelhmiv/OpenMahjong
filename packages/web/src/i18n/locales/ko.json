@@ -4,8 +4,8 @@
     "status": "draft",
     "sourceLocale": "en",
     "generatedBy": "scripts/i18n-translate.mjs",
-    "generatedAt": "2026-11-30T22:31:02.336Z",
-    "keyCount": 4337,
+    "generatedAt": "2026-12-01T02:14:41.196Z",
+    "keyCount": 4339,
     "model": "google/gemini-2.5-flash",
     "note": "Machine drafts, status draft throughout. No string here is approved and none ships: the release gate blocks any locale that is not 100% approved. Native-speaker review queue: ~/workspace/mahjong-prep/i18n-review-queue/."
   },
@@ -310,16 +310,15 @@
       "placeholders": []
     },
     "american.hand": {
-      "value": "{1}판 중 {0}번째",
-      "hash": "99a0c1d3a7fa7a960622cd0800434624789f7cd5c4e960a153c18168c41beeb2",
+      "value": "{0}번째 패",
+      "hash": "cd17e57e37dd9245710e2262693f6018e8d85ab52ae9bde6d28489d9e8278af1",
       "status": "draft",
       "source": {
         "file": "american-table-ui.ts",
-        "line": 60
+        "line": 59
       },
       "placeholders": [
-        "0",
-        "1"
+        "0"
       ]
     },
     "american.hand-complete": {
@@ -390,12 +389,12 @@
       ]
     },
     "american.match-complete": {
-      "value": "경기 종료",
-      "hash": "f7a6ed736f5195a35597907417c43e9482e7a199a79f13ae925e812fce99b1c7",
+      "value": "세션 완료",
+      "hash": "06d56ae60a380ddf4f56539902bc3d04fb2a262d2a9f33c61662ed4c86526873",
       "status": "draft",
       "source": {
         "file": "american-table-ui.ts",
-        "line": 174
+        "line": 172
       },
       "placeholders": []
     },
@@ -44836,6 +44835,26 @@
         "0"
       ],
       "dynamic": true
+    },
+    "american.end-session": {
+      "value": "세션 종료",
+      "hash": "f00b921ff35b90459979a0f710c73c7f0a129595a0cad9be51f9e427649614d8",
+      "status": "draft",
+      "source": {
+        "file": "american-table-ui.ts",
+        "line": 190
+      },
+      "placeholders": []
+    },
+    "ui.app.improve-this-translation": {
+      "value": "이 번역 개선하기",
+      "hash": "621f6f0ec45e8e77dbf6d3af3d7aa309bba8efd9cb22b41adff8900619c4d7f8",
+      "status": "draft",
+      "source": {
+        "file": "app.ts",
+        "line": 540
+      },
+      "placeholders": []
     }
   }
 }

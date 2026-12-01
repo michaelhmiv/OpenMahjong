@@ -11,7 +11,6 @@
 
 import {
   doraFromIndicator,
-  AMERICAN_MATCH_HANDS,
   americanStandings,
   tileTypeName,
   type CallAction,
@@ -1482,7 +1481,7 @@ export class App {
         const points = view.players[saved.humanSeat]!.points;
         const rank = 1 + view.players.filter(player => player.points > points).length;
         return {
-          round: tx("american.hand", "Hand {0} of {1}", view.hand, AMERICAN_MATCH_HANDS),
+          round: tx("american.hand", "Hand {0}", view.hand),
           lengthLabel: tx("learn.american.section-title", "American"),
           standing: tx("american.standing", "You are {0}", placementLabel(rank)),
           humanScore: points,
